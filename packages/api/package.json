@@ -1,0 +1,20 @@
+{
+  "name": "@timecode/api",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./mocks": "./mocks/handlers.ts"
+  },
+  "scripts": {
+    "gen": "openapi-typescript ${OPENAPI_URL:-../../../timecode-backend/openapi.json} -o src/schema.d.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "msw": "^3.0.5",
+    "openapi-fetch": "^0.17.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0"
+  }
+}
