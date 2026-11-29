@@ -52,8 +52,8 @@ export function useLogout() {
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
     },
     onSettled: () => {
-      qc.setQueryData(meQueryKey, null)
       qc.clear()
+      qc.setQueryData(meQueryKey, null)
     },
   })
 }

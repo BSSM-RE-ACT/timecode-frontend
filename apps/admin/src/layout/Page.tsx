@@ -19,7 +19,12 @@ export function Page({ title, description, actions, tabs, children }: Props) {
       {tabs && (
         <Tabs>
           {tabs.map((t) => (
-            <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => tabClassName(isActive)}>
+            <NavLink
+              key={t.to}
+              to={t.to}
+              end={t.end}
+              className={({ isActive }) => tabClassName(isActive)}
+            >
               {t.label}
             </NavLink>
           ))}

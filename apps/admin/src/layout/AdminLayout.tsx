@@ -1,0 +1,93 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Navigate, Outlet, useLocation } from 'react-router'
+import { LogoMark, cn } from '@timecode/ui'
+import { isAdmin, isSuperAdmin, roleLabel, useLogout, useMe } from '../auth'
+import { Sidebar } from './Sidebar'
+
+/** 로그인한 관리자만 들어오는 틀: 왼쪽 사이드바(220px) + 본문 */
+export function AdminLayout() {
+  const me = useMe()
+  const location = useLocation()
+  const logout = useLogout()
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  const ready = !!me.data && isAdmin(me.data)
+  const term = useQuery({
+    queryKey: ['admin', 'terms'],
+    queryFn: async (): Promise<{ id: number; name: string }[]> =>
+      (await fetch('/api/admin/terms', { credentials: 'include' })).json(),
+    enabled: ready,
+  })
+  const warnings = useQuery({
+    queryKey: ['admin', 'warnings'],
+    queryFn: async (): Promise<unknown[]> =>
+      (await fetch('/api/admin/warnings', { credentials: 'include' })).json(),
+    enabled: ready,
+  })
+
+  if (me.isPending) return <FullScreenMessage>불러오는 중…</FullScreenMessage>
+  if (me.isError)
+    return (
+      <FullScreenMessage>서버에 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요.</FullScreenMessage>
+    )
+  if (!ready) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+
+  const user = me.data!
+  const sidebar = (
+    <Sidebar
+      user={{ name: user.name, roleLabel: roleLabel(user), isSuperAdmin: isSuperAdmin(user) }}
+      semester={term.data?.at(-1)?.name}
+      warnings={warnings.data?.length}
+      onLogout={() => logout.mutate()}
+      onNavigate={() => setMenuOpen(false)}
+    />
+  )
+
+  return (
+    <div className="min-h-dvh bg-canvas md:flex">
+      {/* 데스크톱 사이드바 */}
+      <aside className="sticky top-0 hidden h-dvh w-[220px] shrink-0 border-r border-line md:block">
+        {sidebar}
+      </aside>
+
+      {/* 모바일 상단 바 + 서랍 메뉴 */}
+      <div className="sticky top-0 z-20 flex h-12 items-center justify-between border-b border-line bg-canvas px-4 md:hidden">
+        <LogoMark suffix="admin" />
+        <button
+          type="button"
+          aria-label="메뉴 열기"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((v) => !v)}
+          className="rounded-md px-2 py-1 text-sm text-fg-secondary hover:bg-subtle"
+        >
+          메뉴
+        </button>
+      </div>
+      <div
+        className={cn('fixed inset-0 z-30 bg-fg/20 md:hidden', !menuOpen && 'hidden')}
+        onClick={() => setMenuOpen(false)}
+      />
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-40 w-[260px] border-r border-line bg-canvas transition-transform md:hidden',
+          menuOpen ? 'translate-x-0' : '-translate-x-full',
+        )}
+      >
+        {sidebar}
+      </aside>
+
+      <main className="min-w-0 flex-1 px-4 pt-6 pb-10 md:px-10 md:pt-7">
+        <Outlet />
+      </main>
+    </div>
+  )
+}
+
+function FullScreenMessage({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-canvas text-sm text-fg-muted">
+      {children}
+    </div>
+  )
+}
