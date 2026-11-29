@@ -1,17 +1,34 @@
-/* 공통 디자인 토큰 — Figma 디자인 명세가 나오면 값을 교체한다 */
+/* 공통 디자인 토큰 — Figma "01 디자인 토큰" 기준 (무채색 + 남색 1색, 변경만 노랑) */
 @import 'tailwindcss';
 @source '.';
 
 @theme {
   --font-sans: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
 
-  --color-brand-50: oklch(0.97 0.02 260);
-  --color-brand-500: oklch(0.58 0.19 260);
-  --color-brand-600: oklch(0.5 0.19 260);
+  /* brand — 포인트 색은 primary 버튼·선택 표시에만 */
+  --color-brand-50: #f1f2fa;
+  --color-brand-500: #27358f;
+  --color-brand-600: #1f2a73;
 
-  /* 바뀐 칸 표시 */
-  --color-changed: oklch(0.8 0.15 75);
-  --color-changed-bg: oklch(0.97 0.04 85);
+  /* text */
+  --color-fg: #16171a;
+  --color-fg-secondary: #5c5f66;
+  --color-fg-muted: #9a9da3;
 
-  --radius-cell: 0.5rem;
+  /* bg / border */
+  --color-canvas: #ffffff;
+  --color-surface: #ffffff;
+  --color-subtle: #f6f6f7;
+  --color-line: #ececee;
+  --color-line-strong: #d9dadd;
+
+  /* status — 바뀐 칸 */
+  --color-changed: #e9a23b;
+  --color-changed-bg: #fff7e8;
+  --color-changed-fg: #9a5b00;
+  /* status — 취소·오류 */
+  --color-cancel-fg: #b42318;
+
+  --radius-cell: 0.375rem;
 }
