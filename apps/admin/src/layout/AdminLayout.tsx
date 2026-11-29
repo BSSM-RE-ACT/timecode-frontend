@@ -69,6 +69,7 @@ export function AdminLayout() {
         onClick={() => setMenuOpen(false)}
       />
       <aside
+        inert={!menuOpen}
         className={cn(
           'fixed inset-y-0 left-0 z-40 w-[260px] border-r border-line bg-canvas transition-transform md:hidden',
           menuOpen ? 'translate-x-0' : '-translate-x-full',
