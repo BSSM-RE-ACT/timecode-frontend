@@ -23,7 +23,11 @@ export function AlertBanner({ tone = 'info', label, children, action, className 
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={cn('flex items-center gap-3 border-l-2 bg-subtle px-3.5 py-3', t.border, className)}
+      className={cn(
+        'flex items-center gap-3 border-l-2 bg-subtle px-3.5 py-3',
+        t.border,
+        className,
+      )}
     >
       <span className={cn('shrink-0 text-[13px] leading-[1.4] font-bold', t.label)}>{label}</span>
       <div className="min-w-0 flex-1 text-sm leading-[1.5] text-fg">{children}</div>
