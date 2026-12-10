@@ -15,14 +15,13 @@ export function AdminLayout() {
   const ready = !!me.data && isAdmin(me.data)
   const term = useQuery({
     queryKey: ['admin', 'terms'],
-    queryFn: async (): Promise<{ id: number; name: string }[]> =>
-      (await fetch('/api/admin/terms', { credentials: 'include' })).json(),
+    queryFn: () => getJson<{ id: number; name: string }[]>('/api/admin/terms'),
     enabled: ready,
   })
   const warnings = useQuery({
     queryKey: ['admin', 'warnings'],
-    queryFn: async (): Promise<unknown[]> =>
-      (await fetch('/api/admin/warnings', { credentials: 'include' })).json(),
+    // 백엔드 GET /api/warnings (TCB-8). 기간을 안 주면 오늘부터 7일
+    queryFn: () => getJson<unknown[]>('/api/warnings'),
     enabled: ready,
   })
 
@@ -83,6 +82,12 @@ export function AdminLayout() {
       </main>
     </div>
   )
+}
+
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, { credentials: 'include' })
+  if (!res.ok) throw new Error(`GET ${url} ${res.status}`)
+  return res.json()
 }
 
 function FullScreenMessage({ children }: { children: React.ReactNode }) {

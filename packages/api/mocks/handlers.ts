@@ -52,10 +52,31 @@ export const handlers = [
       { id: 2, name: '2026-2학기', start_date: '2026-08-17', end_date: '2027-02-12' },
     ]),
   ),
-  http.get('/api/admin/warnings', () =>
+  // 백엔드 GET /api/warnings (TCB-8) 응답 형태 IssueRead[]
+  http.get('/api/warnings', () =>
     HttpResponse.json([
-      { id: 1, kind: 'teacher_conflict', message: '허○진 선생님 화 3교시 중복' },
-      { id: 2, kind: 'room_conflict', message: '실습실1 수 5교시 중복' },
+      {
+        code: 'teacher_double',
+        severity: 'error',
+        date: '2026-11-17',
+        period_number: 3,
+        message: '허○진 선생님 화 3교시 중복',
+        group_ids: [1, 2],
+        teacher_id: 1,
+        room_id: null,
+        change_ids: [],
+      },
+      {
+        code: 'room_double',
+        severity: 'error',
+        date: '2026-11-18',
+        period_number: 5,
+        message: '실습실1 수 5교시 중복',
+        group_ids: [1, 2],
+        teacher_id: null,
+        room_id: 1,
+        change_ids: [],
+      },
     ]),
   ),
 
