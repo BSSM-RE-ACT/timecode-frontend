@@ -1,17 +1,38 @@
-/* 공통 디자인 토큰 — Figma 디자인 명세가 나오면 값을 교체한다 */
+/* 공통 디자인 토큰 — Figma 01 디자인 토큰 기준 */
 @import 'tailwindcss';
 @source '.';
 
 @theme {
   --font-sans: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', monospace;
 
-  --color-brand-50: oklch(0.97 0.02 260);
-  --color-brand-500: oklch(0.58 0.19 260);
-  --color-brand-600: oklch(0.5 0.19 260);
+  --color-bg-canvas: #ffffff;
+  --color-bg-surface: #ffffff;
+  --color-bg-subtle: #f6f6f7;
+  --color-border-default: #ececee;
+  --color-border-strong: #d9dadd;
+  --color-text-primary: #16171a;
+  --color-text-secondary: #5c5f66;
+  --color-text-muted: #9a9da3;
+  --color-text-on-brand: #ffffff;
 
-  /* 바뀐 칸 표시 */
-  --color-changed: oklch(0.8 0.15 75);
-  --color-changed-bg: oklch(0.97 0.04 85);
+  --color-brand-50: #f1f2fa;
+  --color-brand-500: #27358f;
+  --color-brand-600: #1d2870;
 
-  --radius-cell: 0.5rem;
+  --color-status-changed-bg: #fff7e8;
+  --color-status-changed-border: #e9a23b;
+  --color-status-changed-fg: #9a5b00;
+  --color-status-cancel-fg: #b42318;
+  --color-status-success-fg: #1e7a45;
+
+  /* 기존 TimetableCell에서 사용하는 토큰 */
+  --color-changed: #e9a23b;
+  --color-changed-bg: #fff7e8;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-cell: 4px;
 }

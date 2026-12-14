@@ -1,6 +1,40 @@
 @import '@timecode/ui/styles.css';
+@import 'pretendard/dist/web/variable/pretendardvariable.css';
+@import '@fontsource-variable/geist-mono';
 @source '../../../packages/ui/src';
 
 body {
-  @apply bg-gray-50 font-sans text-gray-900 antialiased;
+  @apply bg-bg-canvas font-sans text-text-primary antialiased;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 3px;
+}
+
+.class-settings {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+}
+
+.class-settings::backdrop {
+  background-color: white;
+}
+
+@media (min-width: 768px) {
+  .class-settings {
+    inset: auto;
+    top: calc((100dvh + 69px) / 2);
+    left: 50%;
+    height: auto;
+    max-height: calc(100dvh - 85px);
+    transform: translate(-50%, -50%);
+  }
+
+  .class-settings::backdrop {
+    background: linear-gradient(transparent 69px, rgb(13 13 18 / 35%) 69px);
+  }
 }

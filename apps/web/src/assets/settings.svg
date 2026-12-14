@@ -1,0 +1,6 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="icon/&#236;&#132;&#164;&#236;&#160;&#149;">
+<path id="gear" d="M15.76 8.33L17.88 8.59V11.41L15.76 11.67L15.26 12.89L16.56 14.57L14.57 16.56L12.89 15.26L11.67 15.76L11.41 17.88H8.59L8.33 15.76L7.11 15.26L5.43 16.56L3.44 14.57L4.74 12.89L4.24 11.67L2.12 11.41V8.59L4.24 8.33L4.74 7.11L3.44 5.43L5.43 3.44L7.11 4.74L8.33 4.24L8.59 2.12H11.41L11.67 4.24L12.89 4.74L14.57 3.44L16.56 5.43L15.26 7.11L15.76 8.33Z" stroke-width="1.5" stroke-linejoin="round" stroke="#9A9DA3"/>
+<circle id="gear-center" cx="10" cy="10" r="1.75" stroke-width="1.5" stroke-linejoin="round" stroke="#9A9DA3"/>
+</g>
+</svg>
