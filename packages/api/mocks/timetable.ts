@@ -2,7 +2,8 @@ import { http, HttpResponse } from 'msw'
 import sample from './data/sample-timetable.json'
 
 /**
- * 시간표 목. 데이터는 백엔드 `scripts/seed_dev.py --export-mock` 으로 만든 가상 샘플이다.
+ * 시간표 목. 데이터는 백엔드 `scripts/seed_dev.py --export-mock` 으로 만든 가상 샘플이다
+ * (다시 만든 뒤에는 `pnpm format`을 돌려야 CI 포맷 검사를 통과한다).
  *   - 2026-2학기 1학년 1~4반, 1~7교시. 교사 이름은 비로그인처럼 2번째 글자를 가림(허○진)
  *   - 샘플 주 2026-11-16~20 (오늘=화 11/17, 기준 1학년 2반 id=2)에 보강·교체·교실변경·휴강·행사가 있다
  *   - 응답 모양은 백엔드 TCB-9 `GET /timetable/{groups|teachers|rooms}/{id}` 와 같다
@@ -57,7 +58,8 @@ function timetable(target: Target, id: string, url: URL) {
     return HttpResponse.json({ detail: 'week는 해당 주 월요일이어야 합니다.' }, { status: 422 })
 
   if (date) {
-    const day = days[weekdayIndex(date)]!
+    const day = days[weekdayIndex(date)]
+    if (!day) return HttpResponse.json({ detail: 'date 형식이 잘못됐습니다.' }, { status: 422 })
     const body: TimetableRead = { start_date: date, end_date: date, days: [{ ...day, date }] }
     return HttpResponse.json(body)
   }
