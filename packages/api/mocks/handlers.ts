@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw'
+import { timetableHandlers } from './timetable'
 
 /**
  * 목(mock) API. 백엔드가 아직 없는 API는 여기에 추가해서 먼저 화면을 만든다 (9장 운영 규칙).
@@ -80,10 +81,6 @@ export const handlers = [
     ]),
   ),
 
-  http.get('/api/groups', () =>
-    HttpResponse.json([
-      { id: 1, code: '1-1', type: 'class', grade: 1, name: '1학년 1반' },
-      { id: 2, code: 'SW-A', type: 'major', grade: 1, name: 'SW A분반' },
-    ]),
-  ),
+  // 시간표·선택 목록 (가상 샘플, mocks/timetable.ts)
+  ...timetableHandlers,
 ]
