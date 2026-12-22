@@ -33,7 +33,7 @@ export function StudentLayout() {
   const context: StudentLayoutContext = { preferences, openClassSettings }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-bg-canvas">
+    <div className="flex min-h-dvh flex-col bg-canvas">
       <StudentHeader selectedClass={preferences.selectedClass} onOpenSettings={openClassSettings} />
 
       <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col px-5 pt-1 pb-6 md:px-6 md:pt-20 lg:px-10">

@@ -1,10 +1,8 @@
 @import '@timecode/ui/styles.css';
-@import 'pretendard/dist/web/variable/pretendardvariable.css';
-@import '@fontsource-variable/geist-mono';
 @source '../../../packages/ui/src';
 
 body {
-  @apply bg-bg-canvas font-sans text-text-primary antialiased;
+  @apply bg-canvas font-sans text-fg antialiased;
 }
 
 button:focus-visible,

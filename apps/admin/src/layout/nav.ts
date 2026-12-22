@@ -1,0 +1,59 @@
+export type NavItem = {
+  to: string
+  label: string
+  /** 미해결 경고 수 등 오른쪽 숫자 */
+  badge?: 'warnings'
+  /** super_admin 에게만 보임 */
+  superAdminOnly?: boolean
+}
+
+export type NavGroup = { label: string; items: NavItem[] }
+
+/** 사이드바 메뉴 (Figma 04 ADMIN 화면). 교체 요청은 기능 제외(11/17 결정)라 넣지 않는다. */
+export const NAV: NavGroup[] = [
+  {
+    label: '시간표',
+    items: [
+      { to: '/timetable', label: '3단 보기' },
+      { to: '/changes', label: '변경 등록' },
+    ],
+  },
+  {
+    label: '데이터',
+    items: [
+      { to: '/upload', label: '엑셀 업로드' },
+      { to: '/master', label: '기준 데이터' },
+      { to: '/history', label: '이력·경고', badge: 'warnings' },
+    ],
+  },
+  {
+    label: '관리',
+    items: [{ to: '/ops', label: '운영', superAdminOnly: true }],
+  },
+]
+
+export type Tab = { to: string; label: string; end?: boolean }
+
+/** 화면 안 밑줄 탭 */
+export const TABS = {
+  timetable: [
+    { to: '/timetable', label: '3단 보기', end: true },
+    { to: '/timetable/rooms', label: '특별실' },
+    { to: '/timetable/hours', label: '시수 통계' },
+  ],
+  master: [
+    { to: '/master/teachers', label: '교사' },
+    { to: '/master/rooms', label: '교실' },
+    { to: '/master/groups', label: '그룹' },
+    { to: '/master/subjects', label: '과목' },
+    { to: '/master/periods', label: '교시표 · 휴일' },
+  ],
+  ops: [
+    { to: '/ops/status', label: '서버 상태' },
+    { to: '/ops/users', label: '사용자·권한' },
+    { to: '/ops/tokens', label: 'API 토큰' },
+    { to: '/ops/backups', label: '백업' },
+    { to: '/ops/notifications', label: '알림' },
+    { to: '/ops/audit', label: '감사 로그' },
+  ],
+} satisfies Record<string, Tab[]>

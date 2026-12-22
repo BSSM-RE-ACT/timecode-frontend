@@ -45,12 +45,12 @@ export function ClassSettings({ preferences, onSave, onDismiss }: Props) {
       'min-h-11 cursor-pointer rounded-md border text-sm',
       selected
         ? 'border-brand-500 bg-brand-50 text-brand-600'
-        : 'border-border-strong bg-bg-surface text-text-primary',
+        : 'border-line-strong bg-surface text-fg',
     )
   }
 
   const selectClass =
-    'h-11 w-full cursor-pointer appearance-none rounded-lg border border-border-default bg-bg-surface pr-8 pl-3.5 text-sm text-text-primary'
+    'h-11 w-full cursor-pointer appearance-none rounded-lg border border-line bg-surface pr-8 pl-3.5 text-sm text-fg'
 
   return (
     <dialog
@@ -73,7 +73,7 @@ export function ClassSettings({ preferences, onSave, onDismiss }: Props) {
           }
         }
       }}
-      className="class-settings m-0 max-h-none w-full max-w-none overflow-y-auto bg-bg-canvas p-0 text-text-primary md:w-[420px] md:rounded-xl md:border md:border-border-default"
+      className="class-settings m-0 max-h-none w-full max-w-none overflow-y-auto bg-canvas p-0 text-fg md:w-[420px] md:rounded-xl md:border md:border-line"
     >
       <form
         className="flex min-h-dvh flex-col md:min-h-0 md:gap-6 md:px-8 md:py-7"
@@ -90,7 +90,7 @@ export function ClassSettings({ preferences, onSave, onDismiss }: Props) {
             >
               우리 반 설정
             </h1>
-            <p className="mt-1 hidden text-sm leading-[1.5] text-text-secondary md:block">
+            <p className="mt-1 hidden text-sm leading-[1.5] text-fg-secondary md:block">
               학년과 반만 고르면 돼요. 이 브라우저에만 저장돼요.
             </p>
           </div>
@@ -106,7 +106,7 @@ export function ClassSettings({ preferences, onSave, onDismiss }: Props) {
             type="button"
             onClick={handleDismiss}
             aria-label="닫기"
-            className="hidden min-h-11 shrink-0 cursor-pointer items-center text-base text-text-muted md:flex"
+            className="hidden min-h-11 shrink-0 cursor-pointer items-center text-base text-fg-muted md:flex"
           >
             ✕
           </button>
@@ -114,7 +114,7 @@ export function ClassSettings({ preferences, onSave, onDismiss }: Props) {
 
         <div className="flex flex-1 flex-col gap-7 px-5 pt-2 pb-4 md:hidden">
           <fieldset className="flex flex-col gap-2.5">
-            <legend className="mb-2.5 text-[13px] font-medium text-text-muted">학년</legend>
+            <legend className="mb-2.5 text-[13px] font-medium text-fg-muted">학년</legend>
             <div className="grid grid-cols-3 gap-2">
               {GRADES.map((value) => (
                 <button
@@ -130,7 +130,7 @@ export function ClassSettings({ preferences, onSave, onDismiss }: Props) {
             </div>
           </fieldset>
           <fieldset className="flex flex-col gap-2.5">
-            <legend className="mb-2.5 text-[13px] font-medium text-text-muted">반</legend>
+            <legend className="mb-2.5 text-[13px] font-medium text-fg-muted">반</legend>
             <div className="grid grid-cols-4 gap-2">
               {CLASSES.map((value) => (
                 <button
@@ -146,10 +146,10 @@ export function ClassSettings({ preferences, onSave, onDismiss }: Props) {
             </div>
           </fieldset>
 
-          <div className="flex items-center justify-between gap-3 border-t border-border-default pt-4">
+          <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
             <div>
               <p className="text-sm font-medium">바뀐 수업 표시</p>
-              <p className="mt-0.5 text-xs text-text-muted">마지막으로 본 뒤 바뀐 칸에 점 표시</p>
+              <p className="mt-0.5 text-xs text-fg-muted">마지막으로 본 뒤 바뀐 칸에 점 표시</p>
             </div>
             <button
               type="button"
@@ -162,8 +162,8 @@ export function ClassSettings({ preferences, onSave, onDismiss }: Props) {
               {showChanged ? (
                 <img src={changeSwitchIcon} width={40} height={24} alt="" />
               ) : (
-                <span className="flex h-6 w-10 items-center rounded-full bg-border-strong p-0.5">
-                  <span className="size-5 rounded-full bg-bg-surface" />
+                <span className="flex h-6 w-10 items-center rounded-full bg-line-strong p-0.5">
+                  <span className="size-5 rounded-full bg-surface" />
                 </span>
               )}
             </button>
@@ -176,7 +176,7 @@ export function ClassSettings({ preferences, onSave, onDismiss }: Props) {
         </div>
 
         <div className="hidden grid-cols-2 gap-3 md:grid">
-          <label className="flex flex-col gap-1.5 text-xs text-text-muted">
+          <label className="flex flex-col gap-1.5 text-xs text-fg-muted">
             학년
             <span className="relative">
               <select
@@ -195,13 +195,13 @@ export function ClassSettings({ preferences, onSave, onDismiss }: Props) {
               </select>
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-3.5 right-3 text-text-muted"
+                className="pointer-events-none absolute top-3.5 right-3 text-fg-muted"
               >
                 ⌄
               </span>
             </span>
           </label>
-          <label className="flex flex-col gap-1.5 text-xs text-text-muted">
+          <label className="flex flex-col gap-1.5 text-xs text-fg-muted">
             반
             <span className="relative">
               <select
@@ -220,7 +220,7 @@ export function ClassSettings({ preferences, onSave, onDismiss }: Props) {
               </select>
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-3.5 right-3 text-text-muted"
+                className="pointer-events-none absolute top-3.5 right-3 text-fg-muted"
               >
                 ⌄
               </span>
