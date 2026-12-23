@@ -6,7 +6,7 @@ export function Snackbar() {
   return (
     <div
       role="status"
-      className="fixed right-4 bottom-4 left-4 z-50 md:right-6 md:bottom-6 md:left-auto"
+      className="fixed right-4 bottom-4 left-4 z-50 md:right-6 md:bottom-6 md:left-auto print:hidden"
     >
       {snack && (
         <div className="flex min-h-11 items-center justify-between gap-6 rounded-md bg-fg px-4 py-2.5 text-sm leading-[1.5] text-white shadow-lg md:w-[360px]">
