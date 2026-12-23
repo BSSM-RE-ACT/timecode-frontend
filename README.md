@@ -46,6 +46,7 @@ const { data } = await api.GET('/api/health') // 경로·응답 타입 자동완
 | ----------- | ------------------------------------------ |
 | 린트        | `pnpm lint`                                |
 | 타입 검사   | `pnpm typecheck`                           |
+| 테스트      | `pnpm test`                                |
 | 포맷        | `pnpm format`                              |
 | 빌드        | `pnpm build`                               |
 | 패키지 추가 | `pnpm --filter @timecode/web add 패키지명` |

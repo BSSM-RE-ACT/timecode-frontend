@@ -5,6 +5,9 @@ import { LogoMark, cn } from '@timecode/ui'
 import { isAdmin, isSuperAdmin, roleLabel, useLogout, useMe } from '../auth'
 import type { Term } from '../master/api'
 import { currentTerm } from '../master/validate'
+import { Snackbar } from '../schedule/Snackbar'
+import { FontSizeControl } from './FontSizeControl'
+import { useFontSize } from './useFontSize'
 import { Sidebar } from './Sidebar'
 
 /** 로그인한 관리자만 들어오는 틀: 왼쪽 사이드바(220px) + 본문 */
@@ -13,6 +16,7 @@ export function AdminLayout() {
   const location = useLocation()
   const logout = useLogout()
   const [menuOpen, setMenuOpen] = useState(false)
+  const fontSize = useFontSize()
 
   const ready = !!me.data && isAdmin(me.data)
   const term = useQuery({
@@ -43,18 +47,19 @@ export function AdminLayout() {
       warnings={warnings.data?.length}
       onLogout={() => logout.mutate()}
       onNavigate={() => setMenuOpen(false)}
+      footer={<FontSizeControl {...fontSize} />}
     />
   )
 
   return (
     <div className="min-h-dvh bg-canvas md:flex">
       {/* 데스크톱 사이드바 */}
-      <aside className="sticky top-0 hidden h-dvh w-[220px] shrink-0 border-r border-line md:block">
+      <aside className="sticky top-0 hidden h-dvh w-[220px] shrink-0 border-r border-line md:block print:hidden">
         {sidebar}
       </aside>
 
       {/* 모바일 상단 바 + 서랍 메뉴 */}
-      <div className="sticky top-0 z-20 flex h-12 items-center justify-between border-b border-line bg-canvas px-4 md:hidden">
+      <div className="sticky top-0 z-20 flex h-12 items-center justify-between border-b border-line bg-canvas px-4 md:hidden print:hidden">
         <LogoMark suffix="admin" />
         <button
           type="button"
@@ -80,9 +85,13 @@ export function AdminLayout() {
         {sidebar}
       </aside>
 
-      <main className="min-w-0 flex-1 px-4 pt-6 pb-10 md:px-10 md:pt-7">
-        <Outlet />
+      <main className="min-w-0 flex-1 px-4 pt-6 pb-10 md:px-10 md:pt-7 print:p-0">
+        {/* 글자 크기: px 로 적은 크기까지 같이 커지도록 zoom 을 쓴다 */}
+        <div style={{ zoom: fontSize.zoom }} className="print:[zoom:1]!">
+          <Outlet />
+        </div>
       </main>
+      <Snackbar />
     </div>
   )
 }

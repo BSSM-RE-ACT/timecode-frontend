@@ -5,6 +5,7 @@ import sample from './data/sample-timetable.json'
  * 기준 데이터·엑셀 업로드 목 (TCF-7). 새로고침하면 처음 값으로 돌아간다.
  *   - `/api/admin/{자원}` CRUD: 명세 6장 기준. 백엔드에 아직 없다.
  *     수정은 version이 다르면 409, 다른 데이터가 쓰고 있으면 삭제 409
+ *     휴일·교시표는 시간표 편집과 상태를 같이 쓰므로 mocks/admin-schedule.ts 에 있다
  *   - `/api/admin/import/*`: 백엔드 TCB-10과 같은 모양.
  *     파일 이름에 "오류"가 있으면 위반 목록, "만료"가 있으면 저장할 때 409
  */
@@ -42,27 +43,6 @@ const db: Record<string, Row[]> = {
       subjects: t.subjects,
     })),
   ),
-  'period-sets': v1([
-    { id: 1, term_id: 1, name: '기본', periods: sample.periods },
-    {
-      id: 2,
-      term_id: 1,
-      name: '시험',
-      periods: [
-        { number: 1, start_time: '09:00', end_time: '09:50' },
-        { number: 2, start_time: '10:10', end_time: '11:00' },
-        { number: 3, start_time: '11:20', end_time: '12:10' },
-      ],
-    },
-  ]),
-  holidays: v1([
-    { date: '2026-12-25', name: '성탄절' },
-    { date: '2027-01-01', name: '신정' },
-  ]),
-  'day-schedules': v1([
-    { date: '2026-12-17', period_set_id: 2 },
-    { date: '2026-12-18', period_set_id: 2 },
-  ]),
 }
 
 const UNIQUE: Record<string, string> = {
@@ -71,8 +51,6 @@ const UNIQUE: Record<string, string> = {
   rooms: 'name',
   groups: 'code',
   roster: 'email',
-  holidays: 'date',
-  'day-schedules': 'date',
 }
 
 /** 지우려는 항목을 쓰는 곳이 있는지. 샘플 시간표에 나오는 id는 쓰는 중으로 본다. */
@@ -86,13 +64,11 @@ const IN_USE: Record<string, (id: number) => boolean> = {
 }
 
 const fail = (status: number, detail: string) => HttpResponse.json({ detail }, { status })
-const keyOf = (name: string) => (UNIQUE[name] === 'date' ? 'date' : 'id')
 
 const crud = Object.keys(db).flatMap((name) => {
   const url = `/api/admin/${name}`
-  const key = keyOf(name)
   const rows = () => db[name]!
-  const find = (value: unknown) => rows().find((r) => String(r[key]) === String(value))
+  const find = (value: unknown) => rows().find((r) => String(r.id) === String(value))
   const taken = (body: Row, self?: Row) => {
     const field = UNIQUE[name]
     return !!field && field in body && rows().some((r) => r !== self && r[field] === body[field])
@@ -102,9 +78,9 @@ const crud = Object.keys(db).flatMap((name) => {
     http.post(url, async ({ request }) => {
       const body = (await request.json()) as Row
       if (taken(body)) return fail(409, '이미 존재하는 값입니다')
-      const id = Math.max(0, ...rows().map((r) => Number(r.id ?? 0))) + 1
+      const id = Math.max(0, ...rows().map((r) => Number(r.id))) + 1
       const row: Row = {
-        ...(key === 'id' && { id }),
+        id,
         ...(name === 'roster' && { user_id: null }),
         ...body,
         version: 1,
@@ -112,8 +88,8 @@ const crud = Object.keys(db).flatMap((name) => {
       rows().push(row)
       return HttpResponse.json(row, { status: 201 })
     }),
-    http.patch(`${url}/:key`, async ({ params, request }) => {
-      const row = find(params.key)
+    http.patch(`${url}/:id`, async ({ params, request }) => {
+      const row = find(params.id)
       if (!row) return fail(404, '항목을 찾을 수 없습니다')
       const { version, ...body } = (await request.json()) as Row
       if (version !== row.version)
@@ -122,8 +98,8 @@ const crud = Object.keys(db).flatMap((name) => {
       Object.assign(row, body, { version: row.version + 1 })
       return HttpResponse.json(row)
     }),
-    http.delete(`${url}/:key`, ({ params }) => {
-      const row = find(params.key)
+    http.delete(`${url}/:id`, ({ params }) => {
+      const row = find(params.id)
       if (!row) return fail(404, '항목을 찾을 수 없습니다')
       if (IN_USE[name]?.(Number(row.id))) return fail(409, '다른 데이터가 참조 중입니다')
       db[name] = rows().filter((r) => r !== row)

@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { assert, test } from 'vitest'
 import {
   cellText,
   columnLabel,
@@ -7,13 +6,13 @@ import {
   termChoices,
   toPreview,
   violationsCsv,
-} from './workbook.ts'
+} from './workbook'
 
 const base = ['학기코드', '적용시작일', '요일', '교시', '그룹코드', '과목', '교사', '교실']
 const empty = base.map(() => null)
 
 test('빈 행을 빼도 엑셀 행 번호를 유지한다', () => {
-  const [sheet] = toPreview([
+  const sheet = toPreview([
     { sheet: '안내', data: [['설명']] },
     {
       sheet: '기본시간표',
@@ -24,8 +23,8 @@ test('빈 행을 빼도 엑셀 행 번호를 유지한다', () => {
         ['2027-1', new Date('2027-03-02T00:00:00Z'), '월', 9, '1-1', '국어', null, null],
       ],
     },
-  ])
-  assert.equal(sheet.name, '기본시간표')
+  ])[0]!
+  assert.strictEqual(sheet.name, '기본시간표')
   assert.deepEqual(sheet.rows, [
     { number: 4, cells: ['2027-1', '2027-03-02', '월', '9', '1-1', '국어', '', ''] },
   ])
@@ -37,16 +36,16 @@ test('헤더만 있는 시트는 미리보기에서 뺀다', () => {
 })
 
 test('시간은 날짜·소수·글자 모두 HH:MM으로 보인다', () => {
-  assert.equal(cellText(new Date('1899-12-31T08:40:00Z'), '시작'), '08:40')
-  assert.equal(cellText(0.375, '시작'), '09:00')
-  assert.equal(cellText('09:30', '종료'), '09:30')
-  assert.equal(cellText(1, '교시'), '1')
+  assert.strictEqual(cellText(new Date('1899-12-31T08:40:00Z'), '시작'), '08:40')
+  assert.strictEqual(cellText(0.375, '시작'), '09:00')
+  assert.strictEqual(cellText('09:30', '종료'), '09:30')
+  assert.strictEqual(cellText(1, '교시'), '1')
 })
 
 test('셀 주소를 양식의 열 이름으로 바꾼다', () => {
-  assert.equal(columnLabel({ sheet: '기본시간표', cell: 'D34' }), '교시')
-  assert.equal(columnLabel({ sheet: '교실', cell: 'C2' }), 'C열')
-  assert.equal(columnLabel({ sheet: '기본시간표', cell: null }), '—')
+  assert.strictEqual(columnLabel({ sheet: '기본시간표', cell: 'D34' }), '교시')
+  assert.strictEqual(columnLabel({ sheet: '교실', cell: 'C2' }), 'C열')
+  assert.strictEqual(columnLabel({ sheet: '기본시간표', cell: null }), '—')
 })
 
 test('교시 시트의 학기를 정할 수 없을 때만 고르게 한다', () => {
@@ -71,5 +70,5 @@ test('위반 목록 CSV는 BOM으로 시작하고 따옴표를 이스케이프�
   const csv = violationsCsv([
     { sheet: '교사', row: 3, cell: 'B3', code: 'email', message: '"a", 형식 오류' },
   ])
-  assert.equal(csv, '\uFEFF시트,행,열,내용\r\n"교사","3","이메일","""a"", 형식 오류"')
+  assert.strictEqual(csv, '\uFEFF시트,행,열,내용\r\n"교사","3","이메일","""a"", 형식 오류"')
 })

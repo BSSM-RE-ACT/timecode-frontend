@@ -1,0 +1,147 @@
+/**
+ * 관리자 시간표 편집 API 타입.
+ *
+ * 백엔드 main 에 있는 것: board, changes, free, warnings (app/schemas/*.py 와 같은 모양)
+ * 아직 없는 것(명세 6장 경로로 목만 있음): logs, import 목록·revert, undo/redo, locks(TCB-16),
+ * holidays, period-sets, day-schedules
+ */
+
+export type ChangeScope = 'all' | 'group' | 'teacher'
+export type ChangeType = 'swap' | 'substitute' | 'cancel' | 'room' | 'event'
+export type WriteSource = 'web' | 'mcp'
+export type CellStatus = 'normal' | 'changed' | 'cancelled' | 'event'
+
+export type LessonRead = {
+  subject_id: number | null
+  teacher_ids: number[]
+  room_id: number | null
+}
+
+export type BoardCell = LessonRead & {
+  period_number: number
+  group_id: number
+  status: CellStatus
+  /** 기본 시간표의 수업. 원래 없던 수업이면 null */
+  base: LessonRead | null
+  locked: boolean
+  change_ids: number[]
+  memo: string | null
+}
+
+export type BoardDay = { date: string; day_off: boolean; cells: BoardCell[] }
+
+export type BoardRead = {
+  teachers: { id: number; name: string }[]
+  groups: { id: number; code: string; name: string; grade: number; parent_ids: number[] }[]
+  rooms: { id: number; name: string; is_special: boolean }[]
+  subjects: { id: number; name: string }[]
+  /** 월~금 */
+  days: BoardDay[]
+}
+
+export type ChangeCreate = {
+  date: string
+  /** 비면 종일 */
+  period_number?: number | null
+  scope: ChangeScope
+  group_id?: number | null
+  teacher_id?: number | null
+  type: ChangeType
+  subject_id?: number | null
+  new_teacher_id?: number | null
+  room_id?: number | null
+  swap_pair_id?: string | null
+  memo?: string | null
+}
+
+export type ChangeRead = Required<ChangeCreate> & {
+  id: number
+  version: number
+  created_by: number
+  source: WriteSource
+  created_at: string
+  updated_at: string
+}
+
+export type CellRef = { date: string; period_number: number; group_id: number }
+export type CellSwap = { source: CellRef; target: CellRef; memo?: string | null }
+
+export type IssueCode =
+  'teacher_double' | 'room_double' | 'group_double' | 'slot_locked' | 'no_effect' | 'swap_unpaired'
+
+export type IssueRead = {
+  code: IssueCode
+  severity: 'error' | 'warning'
+  date: string
+  period_number: number | null
+  message: string
+  group_ids: number[]
+  teacher_id: number | null
+  room_id: number | null
+  change_ids: number[]
+}
+
+export type ChangeBatchRead = { changes: ChangeRead[]; warnings: IssueRead[] }
+export type ChangeValidation = { ok: boolean; conflicts: IssueRead[]; warnings: IssueRead[] }
+
+export type FreeTeachersRead = {
+  date: string
+  day_off: boolean
+  periods: {
+    period_number: number
+    teachers: { id: number; name: string; subjects: string[]; day_hours: number }[]
+  }[]
+}
+export type FreeRoomsRead = {
+  date: string
+  day_off: boolean
+  periods: { period_number: number; rooms: { id: number; name: string }[] }[]
+}
+
+/** change_logs 한 줄 + 화면에 필요한 user_name·can_revert. 업로드(batch) 로그는 빠진다. */
+export type LogRead = {
+  id: number
+  entity: string
+  entity_id: number
+  action: 'create' | 'update' | 'delete'
+  before: Record<string, unknown> | null
+  after: Record<string, unknown> | null
+  user_id: number
+  user_name: string
+  source: WriteSource
+  created_at: string
+  /** 이미 되돌렸거나 그 뒤에 다시 수정됐으면 false */
+  can_revert: boolean
+}
+
+/** 커밋된 엑셀 업로드 1건 (import_batches) */
+export type ImportBatchRead = {
+  id: number
+  user_name: string
+  source: WriteSource
+  row_counts: Record<string, number>
+  committed_at: string
+  reverted_at: string | null
+}
+
+export type LockCreate = {
+  date?: string | null
+  /** 1=월 ~ 5=금 */
+  weekday?: number | null
+  period_number: number
+  group_id?: number | null
+  teacher_id?: number | null
+  room_id?: number | null
+  reason?: string | null
+}
+export type LockRead = Required<LockCreate> & { id: number }
+
+export type HolidayRead = { date: string; name: string; version: number }
+export type DayScheduleRead = { date: string; period_set_id: number; version: number }
+export type PeriodSetRead = {
+  id: number
+  term_id: number
+  version: number
+  name: string
+  periods: { number: number; start_time: string; end_time: string }[]
+}

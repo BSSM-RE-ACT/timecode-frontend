@@ -38,6 +38,7 @@ export type Tab = { to: string; label: string; end?: boolean }
 export const TABS = {
   timetable: [
     { to: '/timetable', label: '3단 보기', end: true },
+    { to: '/timetable/swap', label: '교체 도우미' },
     { to: '/timetable/rooms', label: '특별실' },
     { to: '/timetable/hours', label: '시수 통계' },
   ],
