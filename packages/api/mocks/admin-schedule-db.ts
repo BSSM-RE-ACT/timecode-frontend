@@ -111,10 +111,12 @@ export class ScheduleDb {
 
   /** 샘플 주의 바뀐 칸을 이번 주로 옮겨 등록해 둔다 (다른 주는 기본 시간표만) */
   private seed() {
+    this.write('holiday', null, { date: `${this.today.slice(0, 4)}-12-25`, name: '성탄절' })
     const monday = mondayOf(this.today)
     const swaps: ChangeCreate[] = []
     for (const [group, days] of Object.entries(sampleGroups))
       days.forEach((day, i) => {
+        if (this.isOff(addDays(monday, i))) return
         for (const cell of day.cells.filter((c) => c.changed)) {
           const now = lesson(cell)
           const old = cell.original ? lesson(cell.original) : null
@@ -148,7 +150,15 @@ export class ScheduleDb {
         { ...swaps[i + 1]!, swap_pair_id: pair },
       )
     }
-    this.write('holiday', null, { date: `${this.today.slice(0, 4)}-12-25`, name: '성탄절' })
+    // 경고 예시: 수업이 없는 칸(1-2 목 7교시)에 건 휴강
+    const thursday = addDays(monday, 3)
+    this.seedChange({
+      date: thursday < this.today ? addDays(thursday, 7) : thursday,
+      period_number: 7,
+      scope: 'group',
+      group_id: 2,
+      type: 'cancel',
+    })
     // 되돌리기 스택은 이번 접속에서 한 일만 쓴다. 이력에는 어제 한 일로 보인다
     this.ops.forEach((op) => (op.stack = false))
     this.logs.forEach((log, i) => {
@@ -605,17 +615,23 @@ export class ScheduleDb {
   }
 
   // ---------- 이력·되돌리기 ----------
-  /** 그 작업의 결과가 지금도 그대로인지. 뒤에 다시 수정됐으면 되돌릴 수 없다 */
-  private isCurrent(op: number) {
-    return this.logs
-      .filter((l) => l.op === op)
-      .every((l) => same(this.tables[l.entity].get(l.entity_id) ?? null, l.after))
+  /** 그 결과가 지금도 그대로인지. 뒤에 다시 수정됐으면 되돌릴 수 없다 */
+  private isCurrent(logs: StoredLog[]) {
+    return logs.every((l) => same(this.tables[l.entity].get(l.entity_id) ?? null, l.after))
   }
 
-  private invert(op: number) {
-    if (!this.isCurrent(op))
+  /** 이력 한 줄을 되돌릴 때 같이 움직일 것들. 교체는 2건이 한 묶음이다 */
+  private unit(log: StoredLog) {
+    const pair = (l: StoredLog) => (l.after ?? l.before)?.swap_pair_id
+    return this.logs.filter(
+      (l) => l === log || (l.op === log.op && !!pair(log) && pair(l) === pair(log)),
+    )
+  }
+
+  private invert(targets: StoredLog[]) {
+    if (!this.isCurrent(targets))
       throw new MockError(409, '그 뒤에 다시 수정된 항목이라 되돌릴 수 없습니다')
-    const logs = this.logs.filter((l) => l.op === op).reverse()
+    const logs = [...targets].reverse()
     const dates = logs.flatMap((l) =>
       [l.before?.date, l.after?.date].filter((d) => typeof d === 'string'),
     )
@@ -637,7 +653,7 @@ export class ScheduleDb {
           (!filter.entity || l.entity === filter.entity) &&
           (!filter.source || l.source === filter.source),
       )
-      .map(({ op, ...log }) => ({ ...log, can_revert: this.isCurrent(op) }))
+      .map((log) => ({ ...log, op: undefined, can_revert: this.isCurrent(this.unit(log)) }))
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id)
   }
 
@@ -646,7 +662,7 @@ export class ScheduleDb {
     if (!log) throw new MockError(404, '이력을 찾을 수 없습니다')
     this.transaction(() => {
       this.begin()
-      this.invert(log.op)
+      this.invert(this.unit(log))
     })
   }
 
@@ -673,7 +689,7 @@ export class ScheduleDb {
   private step(op: Op, undone: boolean) {
     this.transaction(() => {
       this.begin(false)
-      if (undone) this.invert(op.id)
+      if (undone) this.invert(this.logs.filter((l) => l.op === op.id))
       else
         for (const l of this.logs.filter((x) => x.op === op.id))
           this.set(l.entity, l.before as Row | null, l.after as Row | null)
