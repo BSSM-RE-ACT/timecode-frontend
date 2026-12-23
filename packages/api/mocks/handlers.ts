@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { adminScheduleHandlers } from './admin-schedule'
+import { hoursHandlers } from './hours'
 import { timetableHandlers } from './timetable'
 
 /**
@@ -56,6 +57,7 @@ export const handlers = [
   ),
   // 관리자 시간표 편집: 3단 보기 데이터·변경·경고·이력·칸 고정 (mocks/admin-schedule.ts)
   ...adminScheduleHandlers,
+  ...hoursHandlers,
 
   // 시간표·선택 목록 (가상 샘플, mocks/timetable.ts)
   ...timetableHandlers,

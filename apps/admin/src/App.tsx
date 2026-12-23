@@ -5,6 +5,9 @@ import { Page } from './layout/Page'
 import { TABS } from './layout/nav'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { BoardPage } from './timetable/BoardPage'
+import { HoursPage } from './timetable/HoursPage'
+import { RoomsPage } from './timetable/RoomsPage'
 
 /** 운영 탭은 super_admin 만 */
 function SuperAdminOnly({ children }: { children: React.ReactNode }) {
@@ -22,36 +25,9 @@ export function App() {
 
         {/* 시간표 */}
         <Route path="timetable">
-          <Route
-            index
-            element={
-              <Page
-                title="3단 보기"
-                description="교사·학급·교실 시간표를 한 화면에서 보고 고쳐요."
-                tabs={TABS.timetable}
-              />
-            }
-          />
-          <Route
-            path="rooms"
-            element={
-              <Page
-                title="특별실"
-                description="실습실·음악실 등 사용 현황과 빈 시간"
-                tabs={TABS.timetable}
-              />
-            }
-          />
-          <Route
-            path="hours"
-            element={
-              <Page
-                title="시수 통계"
-                description="교사별 주간 시수와 보강 — 보강을 공평하게 나누기 위한 화면"
-                tabs={TABS.timetable}
-              />
-            }
-          />
+          <Route index element={<BoardPage />} />
+          <Route path="rooms" element={<RoomsPage />} />
+          <Route path="hours" element={<HoursPage />} />
         </Route>
         <Route
           path="changes"
