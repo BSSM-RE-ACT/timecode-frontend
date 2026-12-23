@@ -43,10 +43,12 @@ export const TABS = {
   ],
   master: [
     { to: '/master/teachers', label: '교사' },
+    { to: '/master/roster', label: '교직원 명단' },
     { to: '/master/rooms', label: '교실' },
-    { to: '/master/groups', label: '그룹' },
+    { to: '/master/groups', label: '학급' },
     { to: '/master/subjects', label: '과목' },
     { to: '/master/periods', label: '교시표 · 휴일' },
+    { to: '/master/terms', label: '학기' },
   ],
   ops: [
     { to: '/ops/status', label: '서버 상태' },

@@ -3,8 +3,18 @@ import { isSuperAdmin, useMe } from './auth'
 import { AdminLayout } from './layout/AdminLayout'
 import { Page } from './layout/Page'
 import { TABS } from './layout/nav'
+import { PeriodsPage } from './master/PeriodsPage'
+import {
+  GroupsPage,
+  RoomsPage,
+  RosterPage,
+  SubjectsPage,
+  TeachersPage,
+  TermsPage,
+} from './master/pages'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { UploadPage } from './upload/UploadPage'
 
 /** 운영 탭은 super_admin 만 */
 function SuperAdminOnly({ children }: { children: React.ReactNode }) {
@@ -59,43 +69,16 @@ export function App() {
         />
 
         {/* 데이터 */}
-        <Route
-          path="upload"
-          element={
-            <Page
-              title="엑셀 업로드"
-              description="양식에 맞춘 엑셀을 올리면 검증 후 미리보기를 보여 줘요."
-            />
-          }
-        />
+        <Route path="upload" element={<UploadPage />} />
         <Route path="master">
           <Route index element={<Navigate to="teachers" replace />} />
-          <Route
-            path="teachers"
-            element={<Page title="교사" description="기준 데이터" tabs={TABS.master} />}
-          />
-          <Route
-            path="rooms"
-            element={<Page title="교실" description="기준 데이터" tabs={TABS.master} />}
-          />
-          <Route
-            path="groups"
-            element={<Page title="그룹" description="기준 데이터" tabs={TABS.master} />}
-          />
-          <Route
-            path="subjects"
-            element={<Page title="과목" description="기준 데이터" tabs={TABS.master} />}
-          />
-          <Route
-            path="periods"
-            element={
-              <Page
-                title="교시표 · 휴일"
-                description="기본 / 단축 / 시험 교시표와 휴일"
-                tabs={TABS.master}
-              />
-            }
-          />
+          <Route path="teachers" element={<TeachersPage />} />
+          <Route path="roster" element={<RosterPage />} />
+          <Route path="rooms" element={<RoomsPage />} />
+          <Route path="groups" element={<GroupsPage />} />
+          <Route path="subjects" element={<SubjectsPage />} />
+          <Route path="periods" element={<PeriodsPage />} />
+          <Route path="terms" element={<TermsPage />} />
         </Route>
         <Route
           path="history"

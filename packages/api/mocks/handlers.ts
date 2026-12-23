@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw'
+import { masterHandlers } from './master'
 import { timetableHandlers } from './timetable'
 
 /**
@@ -48,11 +49,9 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 })
   }),
 
-  http.get('/api/admin/terms', () =>
-    HttpResponse.json([
-      { id: 2, name: '2026-2학기', start_date: '2026-08-17', end_date: '2027-02-12' },
-    ]),
-  ),
+  // 기준 데이터·엑셀 업로드 (TCF-7, mocks/master.ts)
+  ...masterHandlers,
+
   // 백엔드 GET /api/warnings (TCB-8) 응답 형태 IssueRead[]
   http.get('/api/warnings', () =>
     HttpResponse.json([

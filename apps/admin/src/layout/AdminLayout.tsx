@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { LogoMark, cn } from '@timecode/ui'
 import { isAdmin, isSuperAdmin, roleLabel, useLogout, useMe } from '../auth'
+import type { Term } from '../master/api'
+import { currentTerm } from '../master/validate'
 import { Sidebar } from './Sidebar'
 
 /** 로그인한 관리자만 들어오는 틀: 왼쪽 사이드바(220px) + 본문 */
@@ -15,7 +17,7 @@ export function AdminLayout() {
   const ready = !!me.data && isAdmin(me.data)
   const term = useQuery({
     queryKey: ['admin', 'terms'],
-    queryFn: () => getJson<{ id: number; name: string }[]>('/api/admin/terms'),
+    queryFn: () => getJson<Term[]>('/api/admin/terms'),
     enabled: ready,
   })
   const warnings = useQuery({
@@ -33,10 +35,11 @@ export function AdminLayout() {
   if (!ready) return <Navigate to="/login" replace state={{ from: location.pathname }} />
 
   const user = me.data!
+  const semester = currentTerm(term.data ?? [])
   const sidebar = (
     <Sidebar
       user={{ name: user.name, roleLabel: roleLabel(user), isSuperAdmin: isSuperAdmin(user) }}
-      semester={term.data?.at(-1)?.name}
+      semester={semester && `${semester.code}학기`}
       warnings={warnings.data?.length}
       onLogout={() => logout.mutate()}
       onNavigate={() => setMenuOpen(false)}
