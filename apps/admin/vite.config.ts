@@ -6,6 +6,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
     plugins: [react(), tailwindcss()],
+    // 업로드 화면에서 처음 불러올 때 개발 서버가 새로고침하지 않게 미리 묶는다
+    optimizeDeps: { include: ['read-excel-file/browser'] },
     server: {
       port: 5174,
       strictPort: true,

@@ -29,6 +29,12 @@
   --color-changed-fg: #9a5b00;
   /* status — 취소·오류 */
   --color-cancel-fg: #b42318;
+  /* status — 정상·성공 */
+  --color-success-fg: #1e7a45;
+
+  /* chart — 그래프 */
+  --color-chart: #5566d6;
+  --color-chart-substitute: #c9711e;
 
   --radius-cell: 0.375rem;
 }

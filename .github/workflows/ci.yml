@@ -16,6 +16,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm test
       - run: pnpm build
 
   # PR에서 배포 이미지가 빌드되는지만 확인 (푸시 안 함)

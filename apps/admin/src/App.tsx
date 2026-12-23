@@ -1,10 +1,31 @@
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { isSuperAdmin, useMe } from './auth'
 import { AdminLayout } from './layout/AdminLayout'
-import { Page } from './layout/Page'
-import { TABS } from './layout/nav'
+import { AuditPage } from './ops/AuditPage'
+import { BackupsPage } from './ops/BackupsPage'
+import { NotificationsPage } from './ops/NotificationsPage'
+import { StatusPage } from './ops/StatusPage'
+import { TokensPage } from './ops/TokensPage'
+import { UsersPage } from './ops/UsersPage'
+import { PeriodsPage } from './master/PeriodsPage'
+import {
+  GroupsPage,
+  RoomsPage as RoomDataPage,
+  RosterPage,
+  SubjectsPage,
+  TeachersPage,
+  TermsPage,
+} from './master/pages'
+import { ChangePage } from './pages/changes/ChangePage'
+import { HistoryPage } from './pages/history/HistoryPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { BoardPage } from './timetable/BoardPage'
+import { HoursPage } from './timetable/HoursPage'
+import { PrintPage } from './timetable/PrintPage'
+import { RoomsPage } from './timetable/RoomsPage'
+import { SwapHelperPage } from './timetable/SwapHelperPage'
+import { UploadPage } from './upload/UploadPage'
 
 /** 운영 탭은 super_admin 만 */
 function SuperAdminOnly({ children }: { children: React.ReactNode }) {
@@ -22,113 +43,48 @@ export function App() {
 
         {/* 시간표 */}
         <Route path="timetable">
-          <Route
-            index
-            element={
-              <Page
-                title="3단 보기"
-                description="교사·학급·교실 시간표를 한 화면에서 보고 고쳐요."
-                tabs={TABS.timetable}
-              />
-            }
-          />
-          <Route
-            path="rooms"
-            element={
-              <Page
-                title="특별실"
-                description="실습실·음악실 등 사용 현황과 빈 시간"
-                tabs={TABS.timetable}
-              />
-            }
-          />
-          <Route
-            path="hours"
-            element={
-              <Page
-                title="시수 통계"
-                description="교사별 주간 시수와 보강 — 보강을 공평하게 나누기 위한 화면"
-                tabs={TABS.timetable}
-              />
-            }
-          />
+          <Route index element={<BoardPage />} />
+          <Route path="swap" element={<SwapHelperPage />} />
+          <Route path="print" element={<PrintPage />} />
+          <Route path="rooms" element={<RoomsPage />} />
+          <Route path="hours" element={<HoursPage />} />
         </Route>
-        <Route
-          path="changes"
-          element={<Page title="변경 등록" description="날짜별 보강·교체·취소를 등록해요." />}
-        />
+        <Route path="changes" element={<ChangePage />} />
 
         {/* 데이터 */}
-        <Route
-          path="upload"
-          element={
-            <Page
-              title="엑셀 업로드"
-              description="양식에 맞춘 엑셀을 올리면 검증 후 미리보기를 보여 줘요."
-            />
-          }
-        />
+        <Route path="upload" element={<UploadPage />} />
         <Route path="master">
           <Route index element={<Navigate to="teachers" replace />} />
-          <Route
-            path="teachers"
-            element={<Page title="교사" description="기준 데이터" tabs={TABS.master} />}
-          />
-          <Route
-            path="rooms"
-            element={<Page title="교실" description="기준 데이터" tabs={TABS.master} />}
-          />
-          <Route
-            path="groups"
-            element={<Page title="그룹" description="기준 데이터" tabs={TABS.master} />}
-          />
-          <Route
-            path="subjects"
-            element={<Page title="과목" description="기준 데이터" tabs={TABS.master} />}
-          />
-          <Route
-            path="periods"
-            element={
-              <Page
-                title="교시표 · 휴일"
-                description="기본 / 단축 / 시험 교시표와 휴일"
-                tabs={TABS.master}
-              />
-            }
-          />
+          <Route path="teachers" element={<TeachersPage />} />
+          <Route path="roster" element={<RosterPage />} />
+          <Route path="rooms" element={<RoomDataPage />} />
+          <Route path="groups" element={<GroupsPage />} />
+          <Route path="subjects" element={<SubjectsPage />} />
+          <Route path="periods" element={<PeriodsPage />} />
+          <Route path="terms" element={<TermsPage />} />
         </Route>
-        <Route
-          path="history"
-          element={<Page title="이력·경고" description="모든 수정 기록과 겹침 경고" />}
-        />
+        <Route path="history" element={<HistoryPage />} />
 
         {/* 관리 */}
         <Route
           path="ops"
           element={
             <SuperAdminOnly>
-              <OpsIndex />
+              <Outlet />
             </SuperAdminOnly>
           }
-        />
-        {TABS.ops.map((t) => (
-          <Route
-            key={t.to}
-            path={t.to.slice(1)}
-            element={
-              <SuperAdminOnly>
-                <Page title="운영" description="super_admin 전용" tabs={TABS.ops} />
-              </SuperAdminOnly>
-            }
-          />
-        ))}
+        >
+          <Route index element={<Navigate to="status" replace />} />
+          <Route path="status" element={<StatusPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="tokens" element={<TokensPage />} />
+          <Route path="backups" element={<BackupsPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="audit" element={<AuditPage />} />
+        </Route>
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   )
-}
-
-function OpsIndex() {
-  return <Navigate to="/ops/status" replace />
 }
