@@ -1,0 +1,243 @@
+import { useMemo } from 'react'
+import { useSearchParams } from 'react-router'
+import type { BoardRead } from '@timecode/api'
+import { Button, cn } from '@timecode/ui'
+import { TABS } from '../layout/nav'
+import { Page } from '../layout/Page'
+import { dayName } from '../schedule/dates'
+import { useBoard } from '../schedule/queries'
+import { indexBoard, slotKey, type BoardIndex } from './board'
+import { Select } from './Select'
+import { parseTargets, printUrl, sheetCells, type SheetCell, type SheetTarget } from './sheet'
+import { LoadError, Skeleton } from './States'
+import { useWeek } from './useWeek'
+import { PERIODS, weekLabel } from './week'
+import { WeekNav } from './WeekNav'
+
+const KEEP_COLOR = '[print-color-adjust:exact]'
+
+/** 학급·교사 주간 시간표 A4 인쇄. 한 장에 하나씩 (TCF-32) */
+export function PrintPage() {
+  const [week, setWeek] = useWeek()
+  const [params, setParams] = useSearchParams()
+  const query = useBoard(week)
+  const board = query.data
+  const index = useMemo(() => (board ? indexBoard(board) : null), [board])
+  const targets = parseTargets(params)
+
+  const nameOf = (t: SheetTarget) =>
+    t.kind === 'group'
+      ? board?.groups.find((g) => g.id === t.id)?.name
+      : board?.teachers.find((x) => x.id === t.id)?.name
+  const show = (next: SheetTarget[]) => setParams(printUrl(week, next).split('?')[1]!)
+  const add = (kind: SheetTarget['kind'], value: string) => {
+    const id = Number(value)
+    if (id && !targets.some((t) => t.kind === kind && t.id === id)) show([...targets, { kind, id }])
+  }
+  // 지워진 학급·교사가 주소에 남아 있으면 건너뛴다
+  const sheets = targets.filter((t) => nameOf(t))
+
+  return (
+    <>
+      <style>{'@page { size: A4 landscape; margin: 12mm }'}</style>
+      <div className="print:hidden">
+        <Page
+          title="시간표 인쇄"
+          description="A4 가로 한 장에 하나씩 인쇄돼요. 바뀐 칸은 노랑과 ‘변경’으로 표시돼요."
+          tabs={TABS.timetable}
+          actions={
+            <>
+              <WeekNav week={week} onChange={setWeek} />
+              <Button size="sm" disabled={!sheets.length} onClick={() => window.print()}>
+                인쇄
+              </Button>
+            </>
+          }
+        >
+          {query.isError ? (
+            <LoadError error={query.error} onRetry={() => query.refetch()} />
+          ) : !board ? (
+            <Skeleton />
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                aria-label="학급 추가"
+                value=""
+                onChange={(e) => add('group', e.target.value)}
+              >
+                <option value="">학급 추가</option>
+                {board.groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label="교사 추가"
+                value=""
+                onChange={(e) => add('teacher', e.target.value)}
+              >
+                <option value="">교사 추가</option>
+                {board.teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </Select>
+              {sheets.map((t) => (
+                <button
+                  key={`${t.kind}${t.id}`}
+                  type="button"
+                  aria-label={`${nameOf(t)} 빼기`}
+                  onClick={() => show(targets.filter((x) => x !== t))}
+                  className="h-8 rounded-md bg-subtle px-2.5 text-[13px] text-fg hover:bg-line"
+                >
+                  {nameOf(t)} <span className="text-fg-muted">×</span>
+                </button>
+              ))}
+              {sheets.length === 0 && (
+                <p className="text-sm text-fg-muted">인쇄할 학급이나 교사를 골라 주세요.</p>
+              )}
+            </div>
+          )}
+        </Page>
+      </div>
+
+      {board && index && (
+        <div className="mt-8 flex flex-col gap-10 print:mt-0 print:block">
+          {sheets.map((t) => (
+            <Sheet
+              key={`${t.kind}${t.id}`}
+              name={`${nameOf(t)}${t.kind === 'teacher' ? ' 선생님' : ''}`}
+              board={board}
+              index={index}
+              target={t}
+              week={week}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+type SheetProps = {
+  name: string
+  board: BoardRead
+  index: BoardIndex
+  target: SheetTarget
+  week: string
+}
+
+function Sheet({ name, board, index, target, week }: SheetProps) {
+  const cells = sheetCells(board, target)
+  return (
+    <section className="break-after-page last:break-after-auto">
+      <header className="mb-3 flex items-baseline justify-between">
+        <h2 className="text-xl font-bold text-fg">{name} 주간 시간표</h2>
+        <p className="font-mono text-sm text-fg-secondary">
+          {week.slice(0, 4)}. {weekLabel(week)}
+        </p>
+      </header>
+      <table className="w-full table-fixed border-collapse text-fg print:w-[calc(100%-1px)]">
+        <colgroup>
+          <col className="w-12" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th className="h-8 border border-line-strong text-xs font-medium">교시</th>
+            {board.days.map((d) => (
+              <th
+                key={d.date}
+                scope="col"
+                className="border border-line-strong text-sm font-medium"
+              >
+                {dayName(d.date)} {Number(d.date.slice(8))}
+                {d.day_off && ' (휴일)'}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {PERIODS.map((n) => (
+            <tr key={n}>
+              <th scope="row" className="h-[21mm] border border-line-strong font-mono text-sm">
+                {n}
+              </th>
+              {board.days.map((d) => {
+                const list = cells.get(slotKey(d.date, n)) ?? []
+                const changed = list.some((x) => x.lost || x.cell.status !== 'normal')
+                return (
+                  <td
+                    key={d.date}
+                    className={cn(
+                      'relative overflow-hidden border border-line-strong px-2 text-center',
+                      changed && `bg-changed-bg ${KEEP_COLOR}`,
+                    )}
+                  >
+                    {changed && (
+                      <span className="absolute top-1 right-1.5 text-[10px] text-changed-fg">
+                        변경
+                      </span>
+                    )}
+                    {list.map((x) => (
+                      <SheetLesson key={x.cell.group_id} {...x} kind={target.kind} index={index} />
+                    ))}
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+function SheetLesson({
+  cell,
+  lost,
+  kind,
+  index,
+}: SheetCell & { kind: SheetTarget['kind']; index: BoardIndex }) {
+  const { base } = cell
+  // 교실만 바뀌었으면 원래 교실을, 아니면 원래 수업을 적는다
+  const onlyRoom =
+    base &&
+    base.subject_id === cell.subject_id &&
+    base.teacher_ids.join() === cell.teacher_ids.join() &&
+    base.room_id !== cell.room_id
+  const original = !base
+    ? null
+    : kind === 'teacher'
+      ? `${index.groupCode(cell.group_id)} ${index.subjectName(base.subject_id)}`
+      : onlyRoom
+        ? index.roomName(base.room_id)
+        : index.lessonText(base)
+
+  if (cell.status === 'event') return <p className="text-sm font-medium">{cell.memo ?? '행사'}</p>
+  if (lost || cell.status === 'cancelled')
+    return (
+      <>
+        <p className="text-sm font-medium">
+          {lost && cell.status !== 'cancelled' ? '수업 없음' : '휴강'}
+        </p>
+        {original && <p className="text-[11px] text-fg-secondary line-through">{original}</p>}
+      </>
+    )
+  const who =
+    kind === 'group'
+      ? cell.teacher_ids.map(index.teacherName).join(', ')
+      : index.groupCode(cell.group_id)
+  return (
+    <>
+      <p className="text-[15px] leading-tight font-bold">{index.subjectName(cell.subject_id)}</p>
+      <p className="text-xs text-fg-secondary">
+        {[who, index.roomName(cell.room_id)].filter(Boolean).join(' · ')}
+      </p>
+      {kind === 'group' && cell.status === 'changed' && original && (
+        <p className="truncate text-[11px] text-fg-secondary">원래 {original}</p>
+      )}
+    </>
+  )
+}

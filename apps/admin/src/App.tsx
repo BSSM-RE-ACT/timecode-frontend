@@ -7,7 +7,9 @@ import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { BoardPage } from './timetable/BoardPage'
 import { HoursPage } from './timetable/HoursPage'
+import { PrintPage } from './timetable/PrintPage'
 import { RoomsPage } from './timetable/RoomsPage'
+import { SwapHelperPage } from './timetable/SwapHelperPage'
 
 /** 운영 탭은 super_admin 만 */
 function SuperAdminOnly({ children }: { children: React.ReactNode }) {
@@ -26,6 +28,8 @@ export function App() {
         {/* 시간표 */}
         <Route path="timetable">
           <Route index element={<BoardPage />} />
+          <Route path="swap" element={<SwapHelperPage />} />
+          <Route path="print" element={<PrintPage />} />
           <Route path="rooms" element={<RoomsPage />} />
           <Route path="hours" element={<HoursPage />} />
         </Route>
