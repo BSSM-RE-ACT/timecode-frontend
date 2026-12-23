@@ -5,6 +5,7 @@ import type {
   DayScheduleRead,
   HolidayRead,
   LockCreate,
+  PeriodSetRead,
 } from '../src/admin-schedule'
 import { addDays, MockError, ScheduleDb } from './admin-schedule-db'
 
@@ -165,6 +166,12 @@ export const adminScheduleHandlers = [
     '/api/admin/holidays',
     route(async ({ body }) => db().addDay('holiday', (await body()) as HolidayRead), 201),
   ),
+  http.patch(
+    '/api/admin/holidays/:id',
+    route(async ({ id, body }) =>
+      db().updateDay('holiday', id, (await body()) as Partial<HolidayRead>),
+    ),
+  ),
   http.delete(
     '/api/admin/holidays/:id',
     route(({ id }) => db().removeDay('holiday', id)),
@@ -173,6 +180,16 @@ export const adminScheduleHandlers = [
     '/api/admin/period-sets',
     route(() => db().periodSets),
   ),
+  http.post(
+    '/api/admin/period-sets',
+    route(async ({ body }) => db().addPeriodSet((await body()) as PeriodSetRead), 201),
+  ),
+  http.patch(
+    '/api/admin/period-sets/:id',
+    route(async ({ id, body }) =>
+      db().updatePeriodSet(Number(id), (await body()) as Partial<PeriodSetRead>),
+    ),
+  ),
   http.get(
     '/api/admin/day-schedules',
     route(() => db().daySchedules),
@@ -180,6 +197,12 @@ export const adminScheduleHandlers = [
   http.post(
     '/api/admin/day-schedules',
     route(async ({ body }) => db().addDay('day_schedule', (await body()) as DayScheduleRead), 201),
+  ),
+  http.patch(
+    '/api/admin/day-schedules/:id',
+    route(async ({ id, body }) =>
+      db().updateDay('day_schedule', id, (await body()) as Partial<DayScheduleRead>),
+    ),
   ),
   http.delete(
     '/api/admin/day-schedules/:id',

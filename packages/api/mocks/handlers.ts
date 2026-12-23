@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { adminScheduleHandlers } from './admin-schedule'
 import { hoursHandlers } from './hours'
+import { masterHandlers } from './master'
 import { timetableHandlers } from './timetable'
 
 /**
@@ -50,14 +51,12 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 })
   }),
 
-  http.get('/api/admin/terms', () =>
-    HttpResponse.json([
-      { id: 2, name: '2026-2학기', start_date: '2026-08-17', end_date: '2027-02-12' },
-    ]),
-  ),
-  // 관리자 시간표 편집: 3단 보기 데이터·변경·경고·이력·칸 고정 (mocks/admin-schedule.ts)
+  // 관리자 시간표 편집: 3단 보기 데이터·변경·경고·이력·칸 고정·휴일·교시표 (mocks/admin-schedule.ts)
   ...adminScheduleHandlers,
   ...hoursHandlers,
+
+  // 기준 데이터·엑셀 업로드 (TCF-7, mocks/master.ts)
+  ...masterHandlers,
 
   // 시간표·선택 목록 (가상 샘플, mocks/timetable.ts)
   ...timetableHandlers,

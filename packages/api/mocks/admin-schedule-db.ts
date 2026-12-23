@@ -20,7 +20,7 @@ import sample from './data/sample-timetable.json'
 /**
  * 관리자 시간표 목의 상태와 규칙. 새로고침하면 처음으로 돌아간다.
  * 규칙은 백엔드 overlay.py·conflict.py·swap.py 를 화면 개발에 필요한 만큼만 옮긴 것이라
- * 정본은 항상 백엔드다 (분반·합반 처리는 없다).
+ * 정본은 항상 백엔드다 (분반 처리는 없다).
  */
 
 export class MockError extends Error {
@@ -68,6 +68,18 @@ const hasLesson = (c: BoardCell | undefined): c is BoardCell =>
   !!c && (c.status === 'normal' || c.status === 'changed')
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
+const STALE = '다른 사람이 먼저 수정했습니다. 새로고침 후 다시 시도하세요'
+/** 과목·교사·교실이 모두 같으면 합반이라 한 수업으로 본다 (conflict.py _same_lesson) */
+const clashes = (hit: BoardCell[]) =>
+  hit.some(
+    (c) =>
+      c.room_id === null ||
+      !same(
+        [c.subject_id, c.teacher_ids, c.room_id],
+        [hit[0]!.subject_id, hit[0]!.teacher_ids, hit[0]!.room_id],
+      ),
+  ) && hit.length > 1
+
 const SCOPE_RANK = { group: 0, teacher: 1, all: 2 }
 const sampleGroups = sample.timetables.groups as unknown as Record<
   string,
@@ -91,10 +103,11 @@ export class ScheduleDb {
 
   constructor(readonly today: string) {
     const short = (sample.periods as PeriodSetRead['periods']).slice(0, 4)
+    const common = { term_id: sample.term.id, version: 1 }
     this.periodSets = [
-      { id: 1, name: '기본', periods: sample.periods },
-      { id: 2, name: '단축', periods: sample.periods },
-      { id: 3, name: '시험', periods: short },
+      { id: 1, ...common, name: '기본', periods: sample.periods },
+      { id: 2, ...common, name: '단축', periods: sample.periods },
+      { id: 3, ...common, name: '시험', periods: short },
     ]
     this.batches = [
       {
@@ -111,7 +124,11 @@ export class ScheduleDb {
 
   /** 샘플 주의 바뀐 칸을 이번 주로 옮겨 등록해 둔다 (다른 주는 기본 시간표만) */
   private seed() {
-    this.write('holiday', null, { date: `${this.today.slice(0, 4)}-12-25`, name: '성탄절' })
+    this.write('holiday', null, {
+      date: `${this.today.slice(0, 4)}-12-25`,
+      name: '성탄절',
+      version: 1,
+    })
     const monday = mondayOf(this.today)
     const swaps: ChangeCreate[] = []
     for (const [group, days] of Object.entries(sampleGroups))
@@ -261,12 +278,12 @@ export class ScheduleDb {
   }
   get holidays() {
     return ([...this.tables.holiday.values()] as unknown as HolidayRead[])
-      .map(({ date, name }) => ({ date, name }))
+      .map(({ date, name, version }) => ({ date, name, version }))
       .sort((a, b) => a.date.localeCompare(b.date))
   }
   get daySchedules() {
     return ([...this.tables.day_schedule.values()] as unknown as DayScheduleRead[])
-      .map(({ date, period_set_id }) => ({ date, period_set_id }))
+      .map(({ date, period_set_id, version }) => ({ date, period_set_id, version }))
       .sort((a, b) => a.date.localeCompare(b.date))
   }
 
@@ -436,7 +453,7 @@ export class ScheduleDb {
       const names = (hit: BoardCell[]) => hit.map((c) => code(c.group_id)).join(', ')
       for (const t of sample.teachers) {
         const hit = lessons.filter((c) => c.teacher_ids.includes(t.id))
-        if (hit.length > 1)
+        if (clashes(hit))
           add(
             'teacher_double',
             `${t.name} 선생님 수업이 겹칩니다 (${names(hit)})`,
@@ -446,7 +463,7 @@ export class ScheduleDb {
       }
       for (const r of sample.rooms) {
         const hit = lessons.filter((c) => c.room_id === r.id)
-        if (hit.length > 1)
+        if (clashes(hit))
           add('room_double', `${r.name} 교실이 겹칩니다 (${names(hit)})`, n, hit).room_id = r.id
       }
     }
@@ -569,8 +586,7 @@ export class ScheduleDb {
   update(id: number, patch: Partial<ChangeCreate> & { version: number }) {
     const before = this.tables.change.get(id) as unknown as ChangeRead | undefined
     if (!before) throw new MockError(404, '변경 내역을 찾을 수 없습니다')
-    if (before.version !== patch.version)
-      throw new MockError(409, '다른 사람이 먼저 수정했습니다. 새로고침 후 다시 시도하세요')
+    if (before.version !== patch.version) throw new MockError(409, STALE)
     const after = { ...before, ...patch, version: before.version + 1 }
     return this.transaction(() => {
       this.begin()
@@ -604,10 +620,45 @@ export class ScheduleDb {
     })
   }
 
-  addDay(entity: 'holiday' | 'day_schedule', data: HolidayRead | DayScheduleRead) {
+  addDay(
+    entity: 'holiday' | 'day_schedule',
+    data: Omit<HolidayRead, 'version'> | Omit<DayScheduleRead, 'version'>,
+  ) {
     if (this.tables[entity].has(dateId(data.date)))
       throw new MockError(409, '이미 등록된 날짜입니다')
-    return this.write(entity, null, data)
+    return this.write(entity, null, { ...data, version: 1 })
+  }
+
+  /** 날짜는 키라서 바꾸지 않는다 */
+  updateDay(
+    entity: 'holiday' | 'day_schedule',
+    date: string,
+    { version, ...patch }: Partial<HolidayRead & DayScheduleRead>,
+  ) {
+    const before = this.tables[entity].get(dateId(date))
+    if (!before) throw new MockError(404, '항목을 찾을 수 없습니다')
+    if (before.version !== version) throw new MockError(409, STALE)
+    const after = { ...before, ...patch, date, version: version! + 1 }
+    this.begin()
+    this.set(entity, before, after)
+    return after
+  }
+
+  addPeriodSet(data: Pick<PeriodSetRead, 'term_id' | 'name' | 'periods'>) {
+    if (this.periodSets.some((s) => s.term_id === data.term_id && s.name === data.name))
+      throw new MockError(409, '이미 존재하는 값입니다')
+    const set = { ...data, id: Math.max(0, ...this.periodSets.map((s) => s.id)) + 1, version: 1 }
+    this.periodSets.push(set)
+    return set
+  }
+
+  updatePeriodSet(id: number, { version, ...patch }: Partial<PeriodSetRead>) {
+    const before = this.periodSets.find((s) => s.id === id)
+    if (!before) throw new MockError(404, '항목을 찾을 수 없습니다')
+    if (before.version !== version) throw new MockError(409, STALE)
+    const after = { ...before, ...patch, id, version: version! + 1 }
+    this.periodSets = this.periodSets.map((s) => (s === before ? after : s))
+    return after
   }
 
   removeDay(entity: 'holiday' | 'day_schedule', date: string) {

@@ -136,10 +136,12 @@ export type LockCreate = {
 }
 export type LockRead = Required<LockCreate> & { id: number }
 
-export type HolidayRead = { date: string; name: string }
-export type DayScheduleRead = { date: string; period_set_id: number }
+export type HolidayRead = { date: string; name: string; version: number }
+export type DayScheduleRead = { date: string; period_set_id: number; version: number }
 export type PeriodSetRead = {
   id: number
+  term_id: number
+  version: number
   name: string
   periods: { number: number; start_time: string; end_time: string }[]
 }

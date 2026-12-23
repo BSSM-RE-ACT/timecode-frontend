@@ -89,4 +89,27 @@ describe('관리자 목', () => {
     db.addDay('day_schedule', { date: '2026-12-01', period_set_id: 3 })
     expect(Math.max(...db.cells('2026-12-01').map((c) => c.period_number))).toBe(4)
   })
+
+  it('같은 과목·교사·교실이면 합반이라 겹침이 아니다', () => {
+    const a = cell(MON, 1, 1)
+    const same = {
+      subject_id: a.subject_id,
+      new_teacher_id: a.teacher_ids[0]!,
+      room_id: a.room_id,
+      scope: 'group',
+      type: 'substitute',
+    } as const
+    expect(db.validate([{ ...ref(MON, 1), ...same }]).conflicts).toEqual([])
+    const other = { ...ref(MON, 1), ...same, subject_id: a.subject_id! + 1 }
+    expect(db.validate([other]).ok).toBe(false)
+  })
+
+  it('기준 데이터 화면에서 고친 휴일·교시표가 시간표에 반영되고, version이 다르면 409', () => {
+    db.addDay('holiday', { date: MON, name: '재량휴업' })
+    expect(db.updateDay('holiday', MON, { version: 1, name: '개교기념일' }).version).toBe(2)
+    expect(() => db.updateDay('holiday', MON, { version: 1, name: 'x' })).toThrow('먼저 수정')
+    const [set] = db.periodSets
+    db.updatePeriodSet(1, { version: set!.version, periods: set!.periods.slice(0, 2) })
+    expect(Math.max(...db.cells('2026-12-01').map((c) => c.period_number))).toBe(2)
+  })
 })
