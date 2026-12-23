@@ -1,8 +1,14 @@
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { isSuperAdmin, useMe } from './auth'
 import { AdminLayout } from './layout/AdminLayout'
 import { Page } from './layout/Page'
 import { TABS } from './layout/nav'
+import { AuditPage } from './ops/AuditPage'
+import { BackupsPage } from './ops/BackupsPage'
+import { NotificationsPage } from './ops/NotificationsPage'
+import { StatusPage } from './ops/StatusPage'
+import { TokensPage } from './ops/TokensPage'
+import { UsersPage } from './ops/UsersPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
@@ -107,28 +113,21 @@ export function App() {
           path="ops"
           element={
             <SuperAdminOnly>
-              <OpsIndex />
+              <Outlet />
             </SuperAdminOnly>
           }
-        />
-        {TABS.ops.map((t) => (
-          <Route
-            key={t.to}
-            path={t.to.slice(1)}
-            element={
-              <SuperAdminOnly>
-                <Page title="운영" description="super_admin 전용" tabs={TABS.ops} />
-              </SuperAdminOnly>
-            }
-          />
-        ))}
+        >
+          <Route index element={<Navigate to="status" replace />} />
+          <Route path="status" element={<StatusPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="tokens" element={<TokensPage />} />
+          <Route path="backups" element={<BackupsPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="audit" element={<AuditPage />} />
+        </Route>
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   )
-}
-
-function OpsIndex() {
-  return <Navigate to="/ops/status" replace />
 }
