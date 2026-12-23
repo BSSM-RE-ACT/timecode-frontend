@@ -1,0 +1,76 @@
+# main 머지 → 검사 → 이미지 빌드(GHCR) → 서버 배포
+# 서버 설정은 timecode-backend 레포의 deploy/README.md. 백엔드가 먼저 한 번 배포돼 있어야 한다
+# 롤백: Actions > Deploy > Run workflow 에 이전 이미지 태그(sha) 입력
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: '배포할 이미지 태그 (비우면 현재 커밋 빌드)'
+        required: false
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/bssm-re-act/timecode-frontend
+
+jobs:
+  ci:
+    if: inputs.image_tag == ''
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: ci
+    if: inputs.image_tag == ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build
+    # 롤백(image_tag 지정) 때는 ci·build 를 건너뛰어도 실행
+    if: always() && (needs.build.result == 'success' || inputs.image_tag != '')
+    runs-on: [self-hosted, timecode-deploy]
+    environment: dev
+    permissions:
+      packages: read
+    env:
+      IMAGE_TAG: ${{ inputs.image_tag || github.sha }}
+    steps:
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 이미지 받기·재시작
+        run: '/srv/timecode/deploy.sh web "$IMAGE_TAG"'
+      - name: 외부 확인
+        run: |
+          curl -fsS --retry 10 --retry-delay 3 --retry-all-errors -o /dev/null https://timecode.bssm.dev/
+          curl -fsS --retry 10 --retry-delay 3 --retry-all-errors -o /dev/null https://timecode-admin.bssm.dev/
