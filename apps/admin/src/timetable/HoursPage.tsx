@@ -79,10 +79,7 @@ function Charts({ days, subjects }: { days: HoursRead[]; subjects: Map<number, s
                 style={{ height: `${(d.substituted / maxDay) * 85}%` }}
               />
               <span
-                className={cn(
-                  'w-full shrink-0 bg-chart-regular',
-                  !d.substituted && 'rounded-t-[3px]',
-                )}
+                className={cn('w-full shrink-0 bg-chart', !d.substituted && 'rounded-t-[3px]')}
                 style={{ height: `${(d.regular / maxDay) * 85}%` }}
               />
             </li>
@@ -165,7 +162,7 @@ function Bar({ row, max, average }: { row: HoursRow; max: number; average: numbe
       className="relative flex h-4 gap-[2px]"
     >
       <span
-        className={cn('bg-chart-regular', !row.substituted && 'rounded-r-[3px]')}
+        className={cn('bg-chart', !row.substituted && 'rounded-r-[3px]')}
         style={{ width: width(row.regular) }}
       />
       <span
@@ -190,7 +187,7 @@ function SectionHead({ title, note }: { title: string; note?: string }) {
       </h2>
       <p className="flex gap-4 text-xs text-fg-secondary">
         <span className="flex items-center gap-1.5">
-          <i className="size-2.5 rounded-[2px] bg-chart-regular" />
+          <i className="size-2.5 rounded-[2px] bg-chart" />
           정규 수업
         </span>
         <span className="flex items-center gap-1.5">

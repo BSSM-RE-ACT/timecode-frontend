@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw'
+import { opsHandlers } from './ops'
 import { adminScheduleHandlers } from './admin-schedule'
 import { hoursHandlers } from './hours'
 import { masterHandlers } from './master'
@@ -60,4 +61,7 @@ export const handlers = [
 
   // 시간표·선택 목록 (가상 샘플, mocks/timetable.ts)
   ...timetableHandlers,
+
+  // 운영 탭 (TCB-18 전까지, mocks/ops.ts)
+  ...opsHandlers,
 ]
