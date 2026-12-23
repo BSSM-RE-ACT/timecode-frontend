@@ -51,6 +51,12 @@ const { data } = await api.GET('/api/health') // 경로·응답 타입 자동완
 | 빌드        | `pnpm build`                               |
 | 패키지 추가 | `pnpm --filter @timecode/web add 패키지명` |
 
+## 배포
+
+main 머지 → GitHub Actions가 두 앱을 nginx 이미지 하나(`deploy/Dockerfile`, 웹 8080 · 관리자 8081)로 만든다.
+서버에는 `deploy.sh web latest`로 직접 올리거나, 레포 변수 `AUTO_DEPLOY=true`로 자동 배포를 켠다.
+`/api`는 nginx가 API 컨테이너로 넘긴다. 서버·터널 설정은 백엔드 레포의 `deploy/README.md`.
+
 ## 규칙
 
 - 모바일 우선 UI. 공통으로 쓰는 컴포넌트는 `packages/ui`에
