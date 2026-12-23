@@ -1,0 +1,92 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { MockError, ScheduleDb } from './admin-schedule-db'
+
+const MON = '2026-11-30' // 시드(이번 주 = 11/23~)가 없는 주
+let db: ScheduleDb
+beforeEach(() => {
+  db = new ScheduleDb('2026-11-24')
+})
+const cell = (date: string, period: number, group: number) =>
+  db.cells(date).find((c) => c.period_number === period && c.group_id === group)!
+const ref = (date: string, period_number: number, group_id = 2) => ({
+  date,
+  period_number,
+  group_id,
+})
+
+describe('관리자 목', () => {
+  it('시드한 이번 주 변경에는 충돌이 없다', () => {
+    expect(db.warnings('2026-11-23', '2026-11-27').filter((i) => i.severity === 'error')).toEqual(
+      [],
+    )
+  })
+
+  it('이미 수업 중인 교사로 보강하면 409, 저장되지 않는다', () => {
+    const busy = cell(MON, 1, 1).teacher_ids[0]!
+    const before = db.changes.length
+    const item = {
+      ...ref(MON, 1),
+      scope: 'group',
+      type: 'substitute',
+      new_teacher_id: busy,
+    } as const
+    expect(db.validate([item]).ok).toBe(false)
+    expect(() => db.create([item])).toThrow(MockError)
+    expect(db.changes).toHaveLength(before)
+  })
+
+  it('교체 → 실행 취소 → 다시 실행', () => {
+    const [a, b] = [cell(MON, 1, 2), cell(MON, 3, 2)]
+    // 두 교사가 서로의 시간에 비어 있는 칸인지는 validate 로 먼저 거른다
+    const done = (() => {
+      for (let p = 2; p <= 6; p++)
+        try {
+          db.swap({ source: ref(MON, 1), target: ref(MON, p) })
+          return p
+        } catch (e) {
+          if (!(e instanceof MockError)) throw e
+        }
+      return 0
+    })()
+    expect(done).toBeGreaterThan(0)
+    expect(cell(MON, done, 2).subject_id).toBe(a.subject_id)
+    db.undo()
+    expect(cell(MON, 1, 2)).toEqual(a)
+    expect(cell(MON, 3, 2)).toEqual(b)
+    expect(() => db.undo()).toThrow('실행 취소할 작업이 없습니다')
+    db.redo()
+    expect(cell(MON, done, 2).subject_id).toBe(a.subject_id)
+  })
+
+  it('실행 취소를 두 번 하면 다시 실행은 먼저 한 일부터 돌아온다', () => {
+    db.create([{ ...ref(MON, 1), scope: 'group', type: 'cancel' }])
+    db.create([{ ...ref(MON, 2), scope: 'group', type: 'cancel' }])
+    db.undo()
+    db.undo()
+    db.redo()
+    expect(cell(MON, 1, 2).status).toBe('cancelled')
+    expect(cell(MON, 2, 2).status).toBe('normal')
+  })
+
+  it('고정된 칸은 바꿀 수 없다', () => {
+    db.addLock(ref(MON, 1))
+    expect(cell(MON, 1, 2).locked).toBe(true)
+    expect(() => db.create([{ ...ref(MON, 1), scope: 'group', type: 'cancel' }])).toThrow('고정')
+  })
+
+  it('이력 한 건을 되돌리면 다시 되돌릴 수 없다', () => {
+    db.create([{ ...ref(MON, 1), scope: 'group', type: 'cancel' }])
+    const log = db.listLogs({ from: '', to: '', entity: '', source: '' })[0]!
+    expect(log.can_revert).toBe(true)
+    db.revert(log.id)
+    expect(cell(MON, 1, 2).status).toBe('normal')
+    expect(() => db.revert(log.id)).toThrow('다시 수정된')
+  })
+
+  it('휴일이면 수업이 없고, 시험 교시표면 4교시까지만 있다', () => {
+    db.addDay('holiday', { date: MON, name: '재량휴업' })
+    expect(db.cells(MON)).toEqual([])
+    db.addDay('day_schedule', { date: '2026-12-01', period_set_id: 3 })
+    expect(Math.max(...db.cells('2026-12-01').map((c) => c.period_number))).toBe(4)
+  })
+})

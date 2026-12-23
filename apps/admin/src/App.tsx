@@ -3,6 +3,8 @@ import { isSuperAdmin, useMe } from './auth'
 import { AdminLayout } from './layout/AdminLayout'
 import { Page } from './layout/Page'
 import { TABS } from './layout/nav'
+import { ChangePage } from './pages/changes/ChangePage'
+import { HistoryPage } from './pages/history/HistoryPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
@@ -53,10 +55,7 @@ export function App() {
             }
           />
         </Route>
-        <Route
-          path="changes"
-          element={<Page title="변경 등록" description="날짜별 보강·교체·취소를 등록해요." />}
-        />
+        <Route path="changes" element={<ChangePage />} />
 
         {/* 데이터 */}
         <Route
@@ -97,10 +96,7 @@ export function App() {
             }
           />
         </Route>
-        <Route
-          path="history"
-          element={<Page title="이력·경고" description="모든 수정 기록과 겹침 경고" />}
-        />
+        <Route path="history" element={<HistoryPage />} />
 
         {/* 관리 */}
         <Route

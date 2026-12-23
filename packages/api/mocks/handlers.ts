@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw'
+import { adminScheduleHandlers } from './admin-schedule'
 import { timetableHandlers } from './timetable'
 
 /**
@@ -53,33 +54,8 @@ export const handlers = [
       { id: 2, name: '2026-2학기', start_date: '2026-08-17', end_date: '2027-02-12' },
     ]),
   ),
-  // 백엔드 GET /api/warnings (TCB-8) 응답 형태 IssueRead[]
-  http.get('/api/warnings', () =>
-    HttpResponse.json([
-      {
-        code: 'teacher_double',
-        severity: 'error',
-        date: '2026-11-17',
-        period_number: 3,
-        message: '허○진 선생님 화 3교시 중복',
-        group_ids: [1, 2],
-        teacher_id: 1,
-        room_id: null,
-        change_ids: [],
-      },
-      {
-        code: 'room_double',
-        severity: 'error',
-        date: '2026-11-18',
-        period_number: 5,
-        message: '실습실1 수 5교시 중복',
-        group_ids: [1, 2],
-        teacher_id: null,
-        room_id: 1,
-        change_ids: [],
-      },
-    ]),
-  ),
+  // 관리자 시간표 편집: 3단 보기 데이터·변경·경고·이력·칸 고정 (mocks/admin-schedule.ts)
+  ...adminScheduleHandlers,
 
   // 시간표·선택 목록 (가상 샘플, mocks/timetable.ts)
   ...timetableHandlers,

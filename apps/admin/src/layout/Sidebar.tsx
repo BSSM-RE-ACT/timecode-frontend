@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { cn, LogoMark } from '@timecode/ui'
 import { NAV, type NavItem } from './nav'
@@ -10,9 +11,11 @@ type Props = {
   warnings?: number
   onLogout: () => void
   onNavigate?: () => void
+  /** 사용자 이름 위에 두는 화면 설정 */
+  footer?: ReactNode
 }
 
-export function Sidebar({ user, semester, warnings, onLogout, onNavigate }: Props) {
+export function Sidebar({ user, semester, warnings, onLogout, onNavigate, footer }: Props) {
   const visible = (item: NavItem) => !item.superAdminOnly || user.isSuperAdmin
 
   return (
@@ -54,6 +57,8 @@ export function Sidebar({ user, semester, warnings, onLogout, onNavigate }: Prop
       </nav>
 
       <div className="flex-1" />
+
+      {footer && <div className="pb-4 pl-2">{footer}</div>}
 
       <div className="flex items-end justify-between gap-2 pl-2">
         <div className="flex min-w-0 flex-col gap-0.5">
