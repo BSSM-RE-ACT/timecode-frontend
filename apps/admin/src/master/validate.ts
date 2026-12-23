@@ -1,0 +1,59 @@
+/** 기준 데이터 입력 검증. 최종 검증은 서버가 하고, 여기서는 저장 전에 바로 알려 준다. */
+
+export const MAX_PERIOD = 7
+export const SCHOOL_DOMAIN = '@bssm.hs.kr'
+
+export type PeriodTime = { number: number; start_time: string; end_time: string }
+
+/** 비운 교시는 그날 없는 교시로 본다 (단축·시험). 문제가 없으면 null. */
+export function checkPeriods(rows: readonly PeriodTime[]): string | null {
+  const filled = rows.filter((r) => r.start_time || r.end_time)
+  if (filled.length === 0) return '교시를 하나 이상 입력해 주세요.'
+  let previous: PeriodTime | null = null
+  for (const row of [...filled].sort((a, b) => a.number - b.number)) {
+    if (!row.start_time || !row.end_time)
+      return `${row.number}교시의 시작과 끝을 모두 입력해 주세요.`
+    if (row.start_time >= row.end_time) return `${row.number}교시의 끝이 시작보다 늦어야 해요.`
+    if (previous && row.start_time < previous.end_time)
+      return `${row.number}교시가 ${previous.number}교시와 겹쳐요.`
+    previous = row
+  }
+  return null
+}
+
+export function checkTermDates(
+  start: string,
+  end: string,
+  others: readonly { code: string; start_date: string; end_date: string }[],
+): string | null {
+  if (start >= end) return '종료일은 시작일보다 늦어야 해요.'
+  const overlap = others.find((t) => start <= t.end_date && t.start_date <= end)
+  return overlap ? `${overlap.code} 학기와 기간이 겹쳐요.` : null
+}
+
+export function checkSchoolEmail(email: string): string | null {
+  const local = email.slice(0, -SCHOOL_DOMAIN.length)
+  return email.endsWith(SCHOOL_DOMAIN) && /^[^\s@]+$/.test(local)
+    ? null
+    : `${SCHOOL_DOMAIN} 학교 계정을 입력해 주세요.`
+}
+
+/** 그 날짜가 속한 학기 */
+export function termOn<T extends { start_date: string; end_date: string }>(
+  terms: readonly T[],
+  date: string,
+): T | undefined {
+  return terms.find((t) => t.start_date <= date && date <= t.end_date)
+}
+
+/** 오늘 날짜 (서울) */
+export function todaySeoul(now = new Date()): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(now)
+}
+
+/** 지금 학기. 방학이면 마지막 학기. */
+export function currentTerm<T extends { start_date: string; end_date: string }>(
+  terms: readonly T[],
+): T | undefined {
+  return termOn(terms, todaySeoul()) ?? terms.at(-1)
+}

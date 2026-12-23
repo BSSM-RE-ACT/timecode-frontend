@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { cn } from './cn'
 
-type Tone = 'error' | 'changed' | 'info'
+type Tone = 'error' | 'changed' | 'success' | 'info'
 
 const toneClass: Record<Tone, { border: string; label: string }> = {
   error: { border: 'border-cancel-fg', label: 'text-cancel-fg' },
   changed: { border: 'border-changed', label: 'text-changed-fg' },
+  success: { border: 'border-success-fg', label: 'text-success-fg' },
   info: { border: 'border-fg-muted', label: 'text-fg-secondary' },
 }
 

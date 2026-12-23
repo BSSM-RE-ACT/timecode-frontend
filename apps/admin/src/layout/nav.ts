@@ -38,15 +38,18 @@ export type Tab = { to: string; label: string; end?: boolean }
 export const TABS = {
   timetable: [
     { to: '/timetable', label: '3단 보기', end: true },
+    { to: '/timetable/swap', label: '교체 도우미' },
     { to: '/timetable/rooms', label: '특별실' },
     { to: '/timetable/hours', label: '시수 통계' },
   ],
   master: [
     { to: '/master/teachers', label: '교사' },
+    { to: '/master/roster', label: '교직원 명단' },
     { to: '/master/rooms', label: '교실' },
-    { to: '/master/groups', label: '그룹' },
+    { to: '/master/groups', label: '학급' },
     { to: '/master/subjects', label: '과목' },
     { to: '/master/periods', label: '교시표 · 휴일' },
+    { to: '/master/terms', label: '학기' },
   ],
   ops: [
     { to: '/ops/status', label: '서버 상태' },

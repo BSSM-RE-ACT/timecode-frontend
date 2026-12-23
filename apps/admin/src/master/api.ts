@@ -1,0 +1,94 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { request } from '../http'
+import type { PeriodTime } from './validate'
+
+/**
+ * 기준 데이터 API (명세 6장 `/admin/{자원}`). 백엔드에 아직 없어서 목(packages/api/mocks/master.ts)과
+ * 아래 타입이 요청하는 응답 모양이다. 수정은 조회한 version을 그대로 보내고, 다르면 409.
+ */
+type Versioned = { version: number }
+export type Term = Versioned & { id: number; code: string; start_date: string; end_date: string }
+export type Teacher = Versioned & {
+  id: number
+  name: string
+  roster_id: number | null
+  subjects: string[] | null
+}
+export type Room = Versioned & { id: number; name: string; is_special: boolean }
+export type Subject = Versioned & { id: number; name: string }
+export type Group = Versioned & {
+  id: number
+  code: string
+  type: 'class' | 'major' | 'elective'
+  grade: number
+  name: string
+  home_room_id: number | null
+}
+export type Roster = Versioned & {
+  id: number
+  email: string
+  name: string
+  kind: 'teacher' | 'staff'
+  /** 한 번이라도 로그인했으면 연결된 사용자 */
+  user_id: number | null
+}
+export type PeriodSet = Versioned & {
+  id: number
+  term_id: number
+  name: string
+  periods: PeriodTime[]
+}
+/** 휴일·교시표 변경은 날짜가 키다 */
+export type Holiday = Versioned & { date: string; name: string }
+export type DaySchedule = Versioned & { date: string; period_set_id: number }
+
+export type Resources = {
+  terms: Term
+  teachers: Teacher
+  rooms: Room
+  subjects: Subject
+  groups: Group
+  roster: Roster
+  'period-sets': PeriodSet
+  holidays: Holiday
+  'day-schedules': DaySchedule
+}
+export type ResourceName = keyof Resources
+
+export function useList<K extends ResourceName>(resource: K) {
+  return useQuery({
+    queryKey: ['admin', resource],
+    queryFn: () => request<Resources[K][]>('GET', `/admin/${resource}`),
+  })
+}
+
+export type SaveInput = { key?: string | number; body: Record<string, unknown> }
+
+/** key가 있으면 수정(PATCH), 없으면 추가(POST) */
+export function useSave(resource: ResourceName) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: ({ key, body }: SaveInput) =>
+      key === undefined
+        ? request('POST', `/admin/${resource}`, body)
+        : request('PATCH', `/admin/${resource}/${key}`, body),
+    // 실패(409)해도 다른 사람이 고친 값을 다시 받아 온다
+    onSettled: refresh,
+  })
+}
+
+export function useRemove(resource: ResourceName) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: (key: string | number) => request('DELETE', `/admin/${resource}/${key}`),
+    onSettled: refresh,
+  })
+}
+
+/** 이름을 바꾸면 시간표·통계에도 보이므로 전부 새로 받는다 */
+function useRefresh() {
+  const qc = useQueryClient()
+  return () => {
+    void qc.invalidateQueries()
+  }
+}
