@@ -18,6 +18,10 @@ const db = () => (current ??= new ScheduleDb(today()))
 /** 지금까지 등록한 변경이 반영된 한 주 데이터. 다른 목(시수 등)이 같은 상태를 쓸 때 */
 export const mockBoard = (week: string | null = null) => db().board(week)
 
+/** 그 교시에 비어 있는 교사들 */
+export const mockFreeTeachers = (date: string, period: number) =>
+  db().freeTeachers(date, period).periods[0]?.teachers ?? []
+
 type Context = { request: Request; params: Record<string, string | readonly string[] | undefined> }
 
 /** 결과를 JSON 으로, MockError 는 백엔드 에러 모양으로 바꾼다. 결과가 없으면 204 */

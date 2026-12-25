@@ -16,6 +16,7 @@ export const NAV: NavGroup[] = [
     items: [
       { to: '/timetable', label: '3단 보기' },
       { to: '/changes', label: '변경 등록' },
+      { to: '/assistant', label: 'AI 도우미' },
     ],
   },
   {
@@ -41,6 +42,11 @@ export const TABS = {
     { to: '/timetable/swap', label: '교체 도우미' },
     { to: '/timetable/rooms', label: '특별실' },
     { to: '/timetable/hours', label: '시수 통계' },
+  ],
+  assistant: [
+    { to: '/assistant', label: '말로 변경 등록', end: true },
+    { to: '/assistant/sheet', label: '엑셀 양식 맞추기' },
+    { to: '/assistant/notice', label: '변경 안내문' },
   ],
   master: [
     { to: '/master/teachers', label: '교사' },
