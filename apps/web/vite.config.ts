@@ -4,6 +4,15 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+/** 오프라인에서도 쓰는 public 파일 */
+const publicFiles = [
+  'manifest.webmanifest',
+  'apple-touch-icon.png',
+  'icon-192.png',
+  'icon-512.png',
+  'icon-maskable-512.png',
+]
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
@@ -17,9 +26,7 @@ export default defineConfig(({ mode }) => {
         generateBundle(_, bundle) {
           const assets = [
             '/index.html',
-            '/manifest.webmanifest',
-            '/week-192.png',
-            '/week-512.png',
+            ...publicFiles.map((name) => '/' + name),
             ...Object.keys(bundle)
               .filter((name) => name.startsWith('assets/') && !name.endsWith('.map'))
               .map((name) => '/' + name),
@@ -29,12 +36,7 @@ export default defineConfig(({ mode }) => {
             'utf8',
           ).replace('/* ASSETS */ []', JSON.stringify(assets))
           const hash = createHash('sha256').update(source)
-          for (const path of [
-            'index.html',
-            'public/manifest.webmanifest',
-            'public/week-192.png',
-            'public/week-512.png',
-          ]) {
+          for (const path of ['index.html', ...publicFiles.map((name) => 'public/' + name)]) {
             hash.update(readFileSync(new URL('./' + path, import.meta.url)))
           }
           this.emitFile({

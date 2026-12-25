@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
+import { AlertBanner } from '@timecode/ui'
 import { OfflinePage } from './pages/OfflinePage'
 import { MyLessonsPage } from './pages/MyLessonsPage'
 import { Navigate, Route, Routes } from 'react-router'
@@ -25,20 +26,30 @@ export function App() {
     subscribeNetwork,
     () => navigator.onLine && !document.documentElement.hasAttribute('data-offline'),
   )
-  if (!online) return <OfflinePage />
+  // 쓰던 중에 끊기면 화면을 그대로 두고 알리기만 한다. 화면을 바꾸면 입력한 내용과 고른 대상이 사라진다.
+  const [startedOnline, setStartedOnline] = useState(online)
+  if (online && !startedOnline) setStartedOnline(true)
+  if (!online && !startedOnline) return <OfflinePage />
   return (
-    <Routes>
-      <Route element={<StudentLayout />}>
-        <Route index element={<Navigate to="/weekly" replace />} />
-        <Route path="weekly" element={<StudentPage view="weekly" />} />
-        <Route path="weekly/teachers" element={<StudentPage view="teachers" />} />
-        <Route path="weekly/rooms" element={<StudentPage view="rooms" />} />
-        <Route path="today" element={<StudentPage view="today" />} />
-        <Route path="ask" element={<AskPage />} />
-        <Route path="teacher/me" element={<MyLessonsPage />} />
-        <Route path="teacher/login" element={<TeacherLoginPage />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/weekly" replace />} />
-    </Routes>
+    <>
+      {!online && (
+        <AlertBanner label="오프라인" className="sticky top-0 z-10">
+          연결이 끊겼어요. 새로고침하면 마지막으로 본 시간표를 볼 수 있어요.
+        </AlertBanner>
+      )}
+      <Routes>
+        <Route element={<StudentLayout />}>
+          <Route index element={<Navigate to="/weekly" replace />} />
+          <Route path="weekly" element={<StudentPage view="weekly" />} />
+          <Route path="weekly/teachers" element={<StudentPage view="teachers" />} />
+          <Route path="weekly/rooms" element={<StudentPage view="rooms" />} />
+          <Route path="today" element={<StudentPage view="today" />} />
+          <Route path="ask" element={<AskPage />} />
+          <Route path="teacher/me" element={<MyLessonsPage />} />
+          <Route path="teacher/login" element={<TeacherLoginPage />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/weekly" replace />} />
+      </Routes>
+    </>
   )
 }
