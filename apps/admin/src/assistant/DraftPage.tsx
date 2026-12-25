@@ -46,7 +46,7 @@ export function DraftPage() {
       >
         <Field label="무엇이 바뀌었나요?">
           <textarea
-            rows={3}
+            rows={Math.min(12, Math.max(3, text.split('\n').length))}
             maxLength={3000}
             className={cn(inputClass, 'h-auto resize-y py-2.5')}
             placeholder={EXAMPLES[0]}
