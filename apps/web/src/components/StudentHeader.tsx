@@ -2,6 +2,7 @@ import { NavLink } from 'react-router'
 import { cn, LogoMark } from '@timecode/ui'
 import { useMe } from '../auth'
 import { formatClass, type StudentClass } from '../student-preferences'
+import { useWeeklySearch } from '../use-week'
 
 const navigation = [
   { label: '오늘', to: '/today' },
@@ -19,13 +20,14 @@ type Props = {
 export function StudentHeader({ selectedClass, onOpenSettings }: Props) {
   const me = useMe()
   const classLabel = formatClass(selectedClass)
+  const weeklySearch = useWeeklySearch()
 
   return (
     <header className="bg-canvas md:border-b md:border-line">
       <div className="mx-auto flex h-[52px] max-w-[1280px] items-center justify-between px-5 md:h-[68px] md:px-6 lg:px-10">
         <div className="flex min-w-0 items-center md:gap-6 lg:gap-10">
           <NavLink
-            to="/weekly"
+            to={`/weekly${weeklySearch}`}
             aria-label="TimeCode 주간 시간표"
             className="flex h-11 shrink-0 items-center"
           >
@@ -36,7 +38,7 @@ export function StudentHeader({ selectedClass, onOpenSettings }: Props) {
             {navigation.map(({ label, to }) => (
               <NavLink
                 key={to}
-                to={to}
+                to={to.startsWith('/weekly') ? `${to}${weeklySearch}` : to}
                 end
                 className={({ isActive }) =>
                   cn(

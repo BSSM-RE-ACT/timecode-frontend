@@ -8,6 +8,7 @@ import askIcon from '../assets/ask.svg'
 import askActiveIcon from '../assets/ask-active.svg'
 import settingsIcon from '../assets/settings.svg'
 import settingsTodayIcon from '../assets/settings-today.svg'
+import { useWeeklySearch } from '../use-week'
 
 const weeklyTabs = [
   { label: '학급', to: '/weekly' },
@@ -16,12 +17,14 @@ const weeklyTabs = [
 ] as const
 
 export function WeeklyTabs() {
+  const weeklySearch = useWeeklySearch()
+
   return (
     <nav aria-label="시간표 조회 대상" className="flex gap-5 border-b border-line md:hidden">
       {weeklyTabs.map(({ label, to }) => (
         <NavLink
           key={to}
-          to={to}
+          to={`${to}${weeklySearch}`}
           end
           className={({ isActive }) =>
             cn(
@@ -41,6 +44,7 @@ type Props = { onOpenSettings: () => void }
 
 export function BottomNavigation({ onOpenSettings }: Props) {
   const { pathname } = useLocation()
+  const weeklySearch = useWeeklySearch()
   const isToday = pathname === '/today'
   const isAsk = pathname === '/ask'
   const isWeekly = pathname.startsWith('/weekly')
@@ -62,7 +66,7 @@ export function BottomNavigation({ onOpenSettings }: Props) {
         오늘
       </NavLink>
       <NavLink
-        to="/weekly"
+        to={`/weekly${weeklySearch}`}
         className={cn(tabClass, isWeekly ? 'font-medium text-fg' : 'text-fg-muted')}
       >
         <img src={isWeekly ? weekIcon : weekInactiveIcon} width={20} height={20} alt="" />
