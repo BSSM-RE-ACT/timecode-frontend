@@ -31,8 +31,8 @@ const ROLES: Record<Exclude<MockRole, 'out'>, string[]> = {
 export const handlers = [
   http.get('/api/health', () => HttpResponse.json({ status: 'ok' })),
 
-  // 인증 (TCB-2 진행 중 — 실제 API 나오면 응답 형태 맞추기)
-  http.get('/api/me', () => {
+  // 관리자 웹 인증 (백엔드 app/api/routes/auth.py)
+  http.get('/api/admin/auth/me', () => {
     const role = mockRole()
     if (role === 'out') return HttpResponse.json({ detail: '로그인이 필요해요.' }, { status: 401 })
     return HttpResponse.json({
@@ -40,14 +40,28 @@ export const handlers = [
       email: 'teacher@bssm.hs.kr',
       name: '박서연',
       roles: ROLES[role],
+      consent_required: false,
     })
   }),
-  http.post('/api/auth/logout', () => {
+  http.post('/api/admin/auth/refresh', () =>
+    HttpResponse.json({ detail: '로그인이 필요해요.' }, { status: 401 }),
+  ),
+  http.post('/api/admin/auth/consent', () => {
+    localStorage.setItem(MOCK_USER_KEY, 'super_admin')
+    return HttpResponse.json({
+      id: 1,
+      email: 'teacher@bssm.hs.kr',
+      name: '박서연',
+      roles: ROLES.super_admin,
+      consent_required: false,
+    })
+  }),
+  http.post('/api/admin/auth/logout', () => {
     localStorage.setItem(MOCK_USER_KEY, 'out')
     return new HttpResponse(null, { status: 204 })
   }),
   /** 목 전용: 구글 로그인 대신 바로 로그인 */
-  http.post('/api/auth/mock-login', () => {
+  http.post('/api/admin/auth/mock-login', () => {
     localStorage.setItem(MOCK_USER_KEY, 'super_admin')
     return new HttpResponse(null, { status: 204 })
   }),
@@ -62,6 +76,6 @@ export const handlers = [
   // 시간표·선택 목록 (가상 샘플, mocks/timetable.ts)
   ...timetableHandlers,
 
-  // 운영 탭 (TCB-18 전까지, mocks/ops.ts)
+  // 운영 탭 (mocks/ops.ts)
   ...opsHandlers,
 ]

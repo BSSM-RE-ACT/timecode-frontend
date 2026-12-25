@@ -24,6 +24,8 @@ pnpm dev:web       # 또는 pnpm dev:admin, 둘 다는 pnpm dev
 기본은 **목(MSW) 모드**라 백엔드 없이 바로 화면 개발이 된다.
 실제 백엔드에 붙이려면 `apps/web/.env.example`을 `.env`로 복사하고 `VITE_USE_MOCK=false`로 바꾼다.
 (`/api` 요청은 Vite가 `VITE_API_PROXY`(기본 `http://localhost:8000`)로 프록시)
+관리자 웹은 `apps/admin/.env`에 따로 만들고, 백엔드 `.env`의 `ADMIN_GOOGLE_REDIRECT_URI`가
+`http://localhost:5174/api/admin/auth/google/callback`이어야 로그인된다.
 
 ## API 타입 생성 (OpenAPI 먼저)
 

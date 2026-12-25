@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { OpsApiToken } from '@timecode/api'
 import { AlertBanner, Button } from '@timecode/ui'
+import { useMe } from '../auth'
 import { useCreateToken, useRevokeToken, useTokens } from './api'
 import { formatDateTime, isPast } from './format'
 import { OpsPage } from './OpsPage'
@@ -10,6 +11,7 @@ import { useToast } from './useToast'
 export function TokensPage() {
   const [toast, showToast] = useToast()
   const [target, setTarget] = useState<OpsApiToken | null>(null)
+  const me = useMe()
   const tokens = useTokens()
   const create = useCreateToken()
   const revoke = useRevokeToken()
@@ -29,7 +31,9 @@ export function TokensPage() {
         <Button
           size="sm"
           disabled={create.isPending || !!create.data}
-          onClick={() => create.mutate(undefined, { onError: (e) => showToast(e.message, false) })}
+          onClick={() =>
+            me.data && create.mutate(me.data.id, { onError: (e) => showToast(e.message, false) })
+          }
         >
           토큰 발급
         </Button>

@@ -6,6 +6,7 @@ import { isAdmin, isSuperAdmin, roleLabel, useLogout, useMe } from '../auth'
 import type { Term } from '../master/api'
 import { currentTerm } from '../master/validate'
 import { Snackbar } from '../schedule/Snackbar'
+import { sessionFetch } from '../session'
 import { FontSizeControl } from './FontSizeControl'
 import { useFontSize } from './useFontSize'
 import { Sidebar } from './Sidebar'
@@ -97,7 +98,7 @@ export function AdminLayout() {
 }
 
 async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { credentials: 'include' })
+  const res = await sessionFetch(url)
   if (!res.ok) throw new Error(`GET ${url} ${res.status}`)
   return res.json()
 }

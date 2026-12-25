@@ -11,7 +11,13 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5174,
       strictPort: true,
-      proxy: { '/api': env.VITE_API_PROXY || 'http://localhost:8000' },
+      proxy: {
+        '/api': {
+          target: env.VITE_API_PROXY || 'http://localhost:8000',
+          // 백엔드가 관리자 API를 관리자 웹 주소(Host)로만 받으므로 바꾸지 않고 넘긴다
+          changeOrigin: false,
+        },
+      },
     },
   }
 })

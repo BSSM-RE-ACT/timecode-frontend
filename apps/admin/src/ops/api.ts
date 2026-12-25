@@ -20,6 +20,7 @@ import type {
   OpsSubscriptionSummary,
   OpsUser,
 } from '@timecode/api'
+import { notReadyText, sessionFetch } from '../session'
 import { todayKst } from './format'
 
 type Params = Record<string, string | number | undefined>
@@ -33,9 +34,8 @@ async function request<T>(
   for (const [k, v] of Object.entries(params ?? {}))
     if (v !== undefined && v !== '') search.set(k, String(v))
   const query = search.size ? `?${search}` : ''
-  const res = await fetch(`/api/admin${path}${query}`, {
+  const res = await sessionFetch(`/api${path}${query}`, {
     method,
-    credentials: 'include',
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
@@ -46,7 +46,8 @@ async function request<T>(
 /** 서버가 준 문구가 있으면 그대로, 없으면 상태 코드에 맞는 문구 */
 async function errorMessage(res: Response) {
   const body = await res.json().catch(() => null)
-  if (typeof body?.detail === 'string') return body.detail as string
+  if (typeof body?.detail === 'string')
+    return notReadyText(res.status, body.detail) ?? (body.detail as string)
   if (res.status === 401) return '로그인이 끝났어요. 다시 로그인해 주세요.'
   if (res.status === 403) return '최고 관리자만 할 수 있어요.'
   return `요청을 처리하지 못했어요. (${res.status})`
@@ -57,7 +58,7 @@ const key = (...rest: unknown[]) => ['admin', 'ops', ...rest]
 function useOps<T>(path: string, params?: Params) {
   return useQuery({
     queryKey: key(path, params),
-    queryFn: () => request<T>('GET', `/ops${path}`, { params }),
+    queryFn: () => request<T>('GET', `/admin/ops${path}`, { params }),
   })
 }
 
@@ -78,7 +79,7 @@ const LIVE = 60_000
 export const useHealth = () =>
   useQuery({
     queryKey: key('/health'),
-    queryFn: () => request<OpsHealth>('GET', '/ops/health'),
+    queryFn: () => request<OpsHealth>('GET', '/admin/ops/health'),
     refetchInterval: LIVE,
   })
 export const useTodayMetrics = () =>
@@ -86,7 +87,9 @@ export const useTodayMetrics = () =>
     queryKey: key('/metrics', 'today'),
     queryFn: () => {
       const today = todayKst()
-      return request<OpsMetrics>('GET', '/ops/metrics', { params: { from: today, to: today } })
+      return request<OpsMetrics>('GET', '/admin/ops/metrics', {
+        params: { from: today, to: today },
+      })
     },
     refetchInterval: LIVE,
   })
@@ -99,32 +102,36 @@ export const useLoginLogs = (params: { user_id?: string; from?: string }) =>
 export const useUpdateRoles = () =>
   useOpsMutation(
     ({ userId, ...body }: OpsRolesUpdate & { userId: number }) =>
-      request<OpsUser>('PATCH', `/users/${userId}/roles`, { body }),
+      request<OpsUser>('PUT', `/admin/ops/users/${userId}/roles`, { body }),
     key('/users'),
   )
 
 // API 토큰
-export const useTokens = () => useOps<OpsApiToken[]>('/api-tokens')
+export const useTokens = () => useOps<OpsApiToken[]>('/tokens')
 export const useCreateToken = () =>
-  useOpsMutation(() => request<OpsApiTokenCreated>('POST', '/api-tokens'), key('/api-tokens'))
+  useOpsMutation(
+    (userId: number) =>
+      request<OpsApiTokenCreated>('POST', '/admin/ops/tokens', { body: { user_id: userId } }),
+    key('/tokens'),
+  )
 export const useRevokeToken = () =>
-  useOpsMutation((id: number) => request('DELETE', `/api-tokens/${id}`), key('/api-tokens'))
+  useOpsMutation((id: number) => request('DELETE', `/admin/ops/tokens/${id}`), key('/tokens'))
 
 // 백업 — 진행 중인 작업이 있으면 끝날 때까지 자주 확인한다
 export const useBackups = () =>
   useQuery({
     queryKey: key('/backups'),
-    queryFn: () => request<OpsBackup[]>('GET', '/ops/backups'),
+    queryFn: () => request<OpsBackup[]>('GET', '/admin/ops/backups'),
     refetchInterval: (q) =>
       q.state.data?.some((b) => b.status === 'running' || b.restore_test?.status === 'running')
         ? 2000
         : false,
   })
 export const useRunBackup = () =>
-  useOpsMutation(() => request<OpsBackup>('POST', '/ops/backups'), key('/backups'))
+  useOpsMutation(() => request<OpsBackup>('POST', '/admin/ops/backups'), key('/backups'))
 export const useRestoreTest = () =>
   useOpsMutation(
-    (id: number) => request<OpsBackup>('POST', `/ops/backups/${id}/restore-test`),
+    (id: number) => request<OpsBackup>('POST', `/admin/ops/backups/${id}/restore-test`),
     key('/backups'),
   )
 
@@ -145,7 +152,7 @@ export const useAuditLogs = (filter: AuditFilter) =>
   useInfiniteQuery({
     queryKey: key('/audit', filter),
     queryFn: ({ pageParam }) =>
-      request<OpsAuditLog[]>('GET', '/ops/audit', {
+      request<OpsAuditLog[]>('GET', '/admin/ops/audit', {
         params: { ...filter, before_id: pageParam, limit: AUDIT_PAGE },
       }),
     initialPageParam: undefined as number | undefined,
@@ -153,9 +160,14 @@ export const useAuditLogs = (filter: AuditFilter) =>
   })
 
 // 점검 모드
-export const useMaintenance = () => useOps<OpsMaintenance>('/maintenance')
+export const useMaintenance = () =>
+  useQuery({
+    queryKey: key('/maintenance'),
+    // 사용자 화면의 안내에도 쓰는 공개 주소
+    queryFn: () => request<OpsMaintenance>('GET', '/maintenance'),
+  })
 export const useSetMaintenance = () =>
   useOpsMutation(
-    (body: OpsMaintenance) => request<OpsMaintenance>('PUT', '/ops/maintenance', { body }),
+    (body: OpsMaintenance) => request<OpsMaintenance>('PUT', '/admin/ops/maintenance', { body }),
     key('/maintenance'),
   )
