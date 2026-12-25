@@ -1,3 +1,4 @@
+import { offlineTeacherLabel } from '../offline-timetable'
 import { useRef, useState, type PointerEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { WeeklyQueryStatus } from './WeeklyQueryStatus'
@@ -127,7 +128,12 @@ export function WeeklyTargetPage({ target }: { target: PickerTarget }) {
       </div>
 
       {selected ? (
-        <WeeklyTimetable target={target} targetId={selected.id} week={week} />
+        <WeeklyTimetable
+          label={target === 'teachers' ? offlineTeacherLabel(selected.name) : selected.name}
+          target={target}
+          targetId={selected.id}
+          week={week}
+        />
       ) : (
         <p className="mt-3 text-sm text-fg-secondary">{labels.instruction}</p>
       )}
