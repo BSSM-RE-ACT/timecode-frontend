@@ -4,6 +4,8 @@ import todayIcon from '../assets/today.svg'
 import todayActiveIcon from '../assets/today-active.svg'
 import weekIcon from '../assets/week.svg'
 import weekInactiveIcon from '../assets/week-inactive.svg'
+import askIcon from '../assets/ask.svg'
+import askActiveIcon from '../assets/ask-active.svg'
 import settingsIcon from '../assets/settings.svg'
 import settingsTodayIcon from '../assets/settings-today.svg'
 
@@ -40,6 +42,7 @@ type Props = { onOpenSettings: () => void }
 export function BottomNavigation({ onOpenSettings }: Props) {
   const { pathname } = useLocation()
   const isToday = pathname === '/today'
+  const isAsk = pathname === '/ask'
   const isWeekly = pathname.startsWith('/weekly')
 
   const tabClass =
@@ -64,6 +67,10 @@ export function BottomNavigation({ onOpenSettings }: Props) {
       >
         <img src={isWeekly ? weekIcon : weekInactiveIcon} width={20} height={20} alt="" />
         주간
+      </NavLink>
+      <NavLink to="/ask" className={cn(tabClass, isAsk ? 'font-medium text-fg' : 'text-fg-muted')}>
+        <img src={isAsk ? askActiveIcon : askIcon} width={20} height={20} alt="" />
+        물어보기
       </NavLink>
       <button
         type="button"
