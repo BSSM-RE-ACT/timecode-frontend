@@ -1,10 +1,11 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
-import { AlertBanner, Button, cn } from '@timecode/ui'
+import { useEffect, useEffectEvent, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { AlertBanner, Button } from '@timecode/ui'
 import { errorText } from '../http'
 import { Page } from '../layout/Page'
 import { useList } from '../master/api'
 import { FormDialog, inputClass } from '../master/ui'
+import { FilePicker } from './FilePicker'
 import { SheetPreview, type Focus } from './SheetPreview'
 import { ViolationList } from './ViolationList'
 import { ViolationError, useCommit, useDryRun, type Committed } from './api'
@@ -64,6 +65,17 @@ export function UploadPage() {
       setReading(false)
     }
   }
+
+  // AI 도우미에서 넘어온 파일은 고른 것처럼 바로 검증한다. 새로고침 때 또 열리지 않게 지운다
+  const handed = (useLocation().state as { file?: File } | null)?.file
+  const navigate = useNavigate()
+  const open = useEffectEvent((file: File) => {
+    void navigate('.', { replace: true, state: null })
+    void Promise.resolve(file).then(choose)
+  })
+  useEffect(() => {
+    if (handed) open(handed)
+  }, [handed])
 
   function check(code = termCode) {
     if (!draft) return
@@ -273,47 +285,6 @@ function CheckResult(props: CheckResultProps) {
       <AlertBanner label="통과">오류가 없어요. 아래 내용을 확인하고 저장해 주세요.</AlertBanner>
     )
   return null
-}
-
-function FilePicker({ busy, onChoose }: { busy: boolean; onChoose: (file: File) => void }) {
-  const [over, setOver] = useState(false)
-  return (
-    <label
-      onDragOver={(e) => {
-        e.preventDefault()
-        setOver(true)
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault()
-        setOver(false)
-        const file = e.dataTransfer.files[0]
-        if (file && !busy) onChoose(file)
-      }}
-      className={cn(
-        'flex h-64 cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 text-center focus-within:border-brand-500',
-        over ? 'border-brand-500 bg-brand-50' : 'border-line-strong hover:bg-subtle',
-      )}
-    >
-      <span className="text-sm font-medium text-fg">
-        {busy ? '파일을 읽는 중…' : '엑셀 파일을 끌어다 놓거나 눌러서 고르세요'}
-      </span>
-      <span className="text-xs text-fg-muted">.xlsx · 5MB 이하 · 필요한 시트만 채워도 돼요</span>
-      <input
-        type="file"
-        accept=".xlsx"
-        aria-label="엑셀 파일"
-        className="sr-only"
-        disabled={busy}
-        onChange={(e) => {
-          const file = e.target.files?.[0]
-          // 같은 파일을 고쳐서 다시 골라도 change가 일어나게 비운다
-          e.target.value = ''
-          if (file) onChoose(file)
-        }}
-      />
-    </label>
-  )
 }
 
 function Done({ result, onReset }: { result: Committed; onReset: () => void }) {

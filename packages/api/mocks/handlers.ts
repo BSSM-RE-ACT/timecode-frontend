@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { opsHandlers } from './ops'
 import { adminScheduleHandlers } from './admin-schedule'
+import { assistantHandlers } from './assistant'
 import { hoursHandlers } from './hours'
 import { masterHandlers } from './master'
 import { timetableHandlers } from './timetable'
@@ -69,6 +70,9 @@ export const handlers = [
   // 관리자 시간표 편집: 3단 보기 데이터·변경·경고·이력·칸 고정·휴일·교시표 (mocks/admin-schedule.ts)
   ...adminScheduleHandlers,
   ...hoursHandlers,
+
+  // AI 도우미 (mocks/assistant.ts)
+  ...assistantHandlers,
 
   // 기준 데이터·엑셀 업로드 (TCF-7, mocks/master.ts)
   ...masterHandlers,

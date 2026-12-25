@@ -1,4 +1,7 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router'
+import { DraftPage } from './assistant/DraftPage'
+import { NoticePage } from './assistant/NoticePage'
+import { SheetPage } from './assistant/SheetPage'
 import { isSuperAdmin, useMe } from './auth'
 import { AdminLayout } from './layout/AdminLayout'
 import { AuditPage } from './ops/AuditPage'
@@ -50,6 +53,11 @@ export function App() {
           <Route path="hours" element={<HoursPage />} />
         </Route>
         <Route path="changes" element={<ChangePage />} />
+        <Route path="assistant">
+          <Route index element={<DraftPage />} />
+          <Route path="sheet" element={<SheetPage />} />
+          <Route path="notice" element={<NoticePage />} />
+        </Route>
 
         {/* 데이터 */}
         <Route path="upload" element={<UploadPage />} />
