@@ -1,19 +1,21 @@
 import { useOutletContext } from 'react-router'
 import { Button } from '@timecode/ui'
 import { type StudentLayoutContext } from '../components/StudentLayout'
-import { formatClass } from '../student-preferences'
+import { WeeklyClassPage } from '../components/WeeklyClassPage'
+import { WeeklyTargetPage } from '../components/WeeklyTargetPage'
 
 type Props = {
   view: 'weekly' | 'today' | 'teachers' | 'rooms'
 }
 
-/** 시간표 조회 컴포넌트가 연결되기 전 공통 레이아웃의 진입 화면. */
 export function StudentPage({ view }: Props) {
   const { preferences, openClassSettings } = useOutletContext<StudentLayoutContext>()
   const { selectedClass } = preferences
-  const needsClass = view === 'weekly' || view === 'today'
+  if (view === 'teachers' || view === 'rooms') {
+    return <WeeklyTargetPage key={view} target={view} />
+  }
 
-  if (needsClass && !selectedClass) {
+  if (!selectedClass) {
     return (
       <section className="mt-4 flex min-h-[420px] flex-col items-center justify-center gap-3 rounded-xl border border-line bg-surface p-5 text-center md:mt-0">
         <p aria-hidden="true" className="text-[32px] leading-[1.3] font-bold text-line-strong">
@@ -32,18 +34,13 @@ export function StudentPage({ view }: Props) {
     )
   }
 
-  const title =
-    view === 'weekly'
-      ? formatClass(selectedClass)
-      : view === 'today'
-        ? '오늘 시간표'
-        : view === 'teachers'
-          ? '선생님 시간표'
-          : '교실 시간표'
+  if (view === 'weekly') {
+    return <WeeklyClassPage selectedClass={selectedClass} onOpenSettings={openClassSettings} />
+  }
 
   return (
     <section className="mt-4 md:mt-0">
-      <h1 className="text-xl font-bold tracking-[-0.01em] md:text-2xl">{title}</h1>
+      <h1 className="text-xl font-bold tracking-[-0.01em] md:text-2xl">오늘 시간표</h1>
       <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 text-center">
         <p aria-hidden="true" className="text-[32px] leading-[1.3] font-bold text-line-strong">
           —
