@@ -5,7 +5,7 @@ import type { ImportBatchRead, IssueRead, LogRead } from '@timecode/api'
 import { AlertBanner, Button, cn } from '@timecode/ui'
 import { Page } from '../../layout/Page'
 import { nextSchoolDay, shortDate, shortTime, today } from '../../schedule/dates'
-import { query, request } from '../../schedule/http'
+import { ApiError, query, request } from '../../schedule/http'
 import { namesOf } from '../../schedule/names'
 import { useBoard, useScheduleMutation } from '../../schedule/queries'
 import { showSnackbar } from '../../schedule/snackbar'
@@ -170,14 +170,20 @@ function Records({ filter }: { filter: Filter }) {
   const rows = historyRows(loadedLogs, uploads, namesOf(board.data))
   const pending = board.isPending || batches.isPending || (!uploadsOnly && logs.isPending)
   const failed = logs.isError || batches.isError || board.isError
+  // 이력 API가 백엔드에 아직 없으면(TCB-16) 장애가 아니라 준비 중이라고 알린다
+  const notReady = [logs.error, batches.error].some(
+    (e) => e instanceof ApiError && e.status === 404,
+  )
   const busy = revertLog.isPending || revertBatch.isPending
 
   return (
     <section className="flex flex-col gap-2.5">
       <h2 className={sectionTitle}>변경 기록</h2>
       {failed && (
-        <AlertBanner tone="error" label="오류">
-          기록을 모두 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.
+        <AlertBanner tone={notReady ? 'info' : 'error'} label={notReady ? '안내' : '오류'}>
+          {notReady
+            ? '변경 이력은 아직 준비 중인 기능이에요.'
+            : '기록을 모두 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'}
         </AlertBanner>
       )}
       {pending && !failed ? (

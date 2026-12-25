@@ -66,6 +66,8 @@ export function UsersPage() {
                       <span className="text-[13px] text-fg-muted">첫 로그인 뒤 지정</span>
                     ) : u.user_id === me.data?.id ? (
                       <span className="text-[13px] text-fg-muted">본인</span>
+                    ) : u.root ? (
+                      <span className="text-[13px] text-fg-muted">서버 설정으로 지정</span>
                     ) : (
                       <RowButton
                         tone={levelOf(u) === 'none' ? 'brand' : 'default'}

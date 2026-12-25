@@ -14,7 +14,7 @@ import type {
   OpsUser,
 } from '../src/ops'
 
-/** 운영 탭 목 (TCB-18 전까지). 사람·기록은 모두 가상이다. 새로고침하면 처음 상태로 돌아간다. */
+/** 운영 탭 목. 사람·기록은 모두 가상이다. 새로고침하면 처음 상태로 돌아간다. */
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -34,6 +34,7 @@ const users: OpsUser[] = [
     kind: 'teacher',
     user_id: 1,
     roles: ['teacher', 'admin', 'super_admin'],
+    root: false,
     consented_at: ago(40 * DAY),
     last_login_at: ago(HOUR),
   },
@@ -43,6 +44,7 @@ const users: OpsUser[] = [
     kind: 'teacher',
     user_id: 2,
     roles: ['teacher', 'admin'],
+    root: false,
     consented_at: ago(35 * DAY),
     last_login_at: ago(5 * HOUR),
   },
@@ -52,6 +54,7 @@ const users: OpsUser[] = [
     kind: 'teacher',
     user_id: 3,
     roles: ['teacher'],
+    root: false,
     consented_at: ago(20 * DAY),
     last_login_at: ago(2 * DAY),
   },
@@ -61,6 +64,7 @@ const users: OpsUser[] = [
     kind: 'staff',
     user_id: 4,
     roles: ['staff'],
+    root: false,
     consented_at: null,
     last_login_at: ago(3 * DAY),
   },
@@ -70,6 +74,7 @@ const users: OpsUser[] = [
     kind: 'teacher',
     user_id: null,
     roles: ['teacher'],
+    root: false,
     consented_at: null,
     last_login_at: null,
   },
@@ -247,7 +252,7 @@ export const opsHandlers = [
   }),
 
   http.get('/api/admin/ops/users', () => HttpResponse.json(users)),
-  http.patch('/api/admin/users/:id/roles', async ({ params, request }) => {
+  http.put('/api/admin/ops/users/:id/roles', async ({ params, request }) => {
     const stop = blocked()
     if (stop) return stop
     const user = users.find((u) => u.user_id !== null && String(u.user_id) === params.id)
@@ -261,16 +266,19 @@ export const opsHandlers = [
     return HttpResponse.json(loginLogs.filter((l) => inQuery(url, l)))
   }),
 
-  http.get('/api/admin/ops/api-tokens', () => HttpResponse.json(tokens)),
-  http.post('/api/admin/api-tokens', () => {
+  http.get('/api/admin/ops/tokens', () => HttpResponse.json(tokens)),
+  http.post('/api/admin/ops/tokens', async ({ request }) => {
     const stop = blocked()
     if (stop) return stop
     const id = Math.max(...tokens.map((t) => t.id)) + 1
     const expires_at = ago(-30 * DAY)
+    const { user_id } = (await request.json()) as { user_id: number }
+    const owner = users.find((u) => u.user_id === user_id)
+    if (!owner) return notFound()
     tokens = [
       {
         id,
-        user_name: '박서연',
+        user_name: owner.name,
         scope: 'import',
         expires_at,
         revoked_at: null,
@@ -283,7 +291,7 @@ export const opsHandlers = [
       { status: 201 },
     )
   }),
-  http.delete('/api/admin/api-tokens/:id', ({ params }) => {
+  http.delete('/api/admin/ops/tokens/:id', ({ params }) => {
     const stop = blocked()
     if (stop) return stop
     if (!tokens.some((t) => String(t.id) === params.id)) return notFound()
@@ -357,7 +365,7 @@ export const opsHandlers = [
     )
   }),
 
-  http.get('/api/admin/ops/maintenance', () => HttpResponse.json(maintenance)),
+  http.get('/api/maintenance', () => HttpResponse.json(maintenance)),
   http.put('/api/admin/ops/maintenance', async ({ request }) => {
     maintenance = (await request.json()) as OpsMaintenance
     return HttpResponse.json(maintenance)

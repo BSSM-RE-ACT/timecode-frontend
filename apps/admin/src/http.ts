@@ -1,3 +1,5 @@
+import { notReadyText, sessionFetch } from './session'
+
 /** 관리자 API 호출. 실패하면 화면에 그대로 보여 줄 문구를 담은 ApiError를 던진다. */
 export class ApiError extends Error {
   status: number
@@ -19,7 +21,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
 
 export async function send(path: string, init?: RequestInit): Promise<Response> {
   try {
-    return await fetch(`/api${path}`, { credentials: 'include', ...init })
+    return await sessionFetch(`/api${path}`, init)
   } catch {
     throw new ApiError(0, '서버에 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요.')
   }
@@ -31,7 +33,10 @@ export async function toApiError(res: Response): Promise<ApiError> {
   const body = (await res.json().catch(() => null)) as { detail?: unknown } | null
   // FastAPI 입력 검증(422)은 detail이 배열이라 사람이 읽을 문구가 아니다
   const detail = typeof body?.detail === 'string' ? body.detail : null
-  return new ApiError(res.status, detail ?? `요청을 처리하지 못했어요. (${res.status})`)
+  return new ApiError(
+    res.status,
+    notReadyText(res.status, detail) ?? detail ?? `요청을 처리하지 못했어요. (${res.status})`,
+  )
 }
 
 export function errorText(error: unknown): string {

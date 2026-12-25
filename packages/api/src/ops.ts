@@ -1,20 +1,20 @@
 /**
  * 운영 탭 API 타입 (super_admin 전용, 명세 6장 `/admin/ops/*`).
- * 백엔드(TCB-18)가 아직 없어 손으로 적었다. 필드는 백엔드 모델
- * (User·Roster·ApiToken·BackupRun·PushLog·ChangeLog)에 맞췄고, API가 나오면 schema 타입으로 바꾼다.
+ * 백엔드 `app/api/routes/ops.py` 응답에 맞춘다. metrics·errors·수동 백업·복구 테스트는 아직 없다(TCB-40).
  */
 
 /** ISO 8601 시각 (시간대 포함) */
 type DateTime = string
 
-export type OpsStatus = 'ok' | 'down'
+export type OpsStatus = 'ok' | 'error'
 
 /** GET /admin/ops/health */
 export type OpsHealth = {
   api: OpsStatus
   db: OpsStatus
   redis: OpsStatus
-  tunnel: OpsStatus
+  /** 서버 주소가 https가 아니면(로컬) unconfigured */
+  tunnel: OpsStatus | 'unconfigured'
 }
 
 /** GET /admin/ops/metrics?from=&to= (날짜, 한국 시간 기준) */
@@ -40,12 +40,14 @@ export type OpsUser = {
   /** 한 번도 로그인하지 않았으면 null */
   user_id: number | null
   roles: string[]
+  /** 서버 설정으로 정한 루트 관리자. 권한을 바꿀 수 없다 */
+  root: boolean
   consented_at: DateTime | null
   last_login_at: DateTime | null
 }
 
 /**
- * PATCH /admin/users/{id}/roles
+ * PUT /admin/ops/users/{id}/roles
  * teacher/staff는 명단으로만 정해지므로 여기서는 관리 권한만 보낸다.
  */
 export type OpsRolesUpdate = { roles: AdminRole[] }
@@ -61,7 +63,7 @@ export type OpsLoginLog = {
   created_at: DateTime
 }
 
-/** GET /admin/ops/api-tokens */
+/** GET /admin/ops/tokens */
 export type OpsApiToken = {
   id: number
   user_name: string
@@ -71,7 +73,7 @@ export type OpsApiToken = {
   last_used_at: DateTime | null
 }
 
-/** POST /admin/api-tokens — 토큰 원문은 이 응답에서만 볼 수 있다 */
+/** POST /admin/ops/tokens {user_id} — 토큰 원문은 이 응답에서만 볼 수 있다 */
 export type OpsApiTokenCreated = { id: number; token: string; expires_at: DateTime }
 
 export type OpsRunStatus = 'running' | 'success' | 'failed'
@@ -121,5 +123,5 @@ export type OpsAuditLog = {
   created_at: DateTime
 }
 
-/** GET·PUT /admin/ops/maintenance */
+/** GET /maintenance (공개), PUT /admin/ops/maintenance */
 export type OpsMaintenance = { enabled: boolean; message: string }

@@ -38,15 +38,19 @@ export function StatusPage() {
             <Stat
               key={id}
               label={label}
-              tone={status === 'ok' ? 'text-success-fg' : status === 'down' ? 'text-cancel-fg' : ''}
+              tone={
+                status === 'ok' ? 'text-success-fg' : status === 'error' ? 'text-cancel-fg' : ''
+              }
             >
               {status === 'ok'
                 ? '정상'
-                : status === 'down'
+                : status === 'error'
                   ? '중단'
-                  : health.isError
-                    ? '확인 불가'
-                    : '—'}
+                  : status === 'unconfigured'
+                    ? '미설정'
+                    : health.isError
+                      ? '확인 불가'
+                      : '—'}
             </Stat>
           )
         })}

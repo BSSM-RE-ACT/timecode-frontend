@@ -11,8 +11,28 @@ import { UserOptions } from './UsersPage'
 const ENTITIES: Record<string, string> = {
   change: '변경',
   base_slot: '기본 시간표',
+  terms: '학기',
+  period_sets: '교시표',
+  periods: '교시',
+  rosters: '교직원 명단',
+  teachers: '선생님',
+  rooms: '교실',
+  subjects: '과목',
+  groups: '그룹',
+  group_parents: '그룹 소속반',
+  users: '권한',
+  api_tokens: 'API 토큰',
+  system_settings: '점검 모드',
 }
-const ACTIONS: Record<string, string> = { create: '등록', update: '수정', delete: '삭제' }
+const ACTIONS: Record<string, string> = {
+  create: '등록',
+  update: '수정',
+  delete: '삭제',
+  roles: '변경',
+  issue: '발급',
+  revoke: '폐기',
+  maintenance: '변경',
+}
 
 export function AuditPage() {
   const users = useUsers()
