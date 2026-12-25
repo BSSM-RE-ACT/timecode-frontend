@@ -27,3 +27,10 @@ enableMocking().then(() => {
     </StrictMode>,
   )
 })
+
+// 개발 서버의 MSW와 같은 범위에 두 서비스 워커를 등록하지 않는다.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js').catch(() => {
+    console.warn('오프라인 화면을 준비하지 못했어요.')
+  })
+}

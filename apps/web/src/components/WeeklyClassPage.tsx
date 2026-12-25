@@ -41,7 +41,12 @@ export function WeeklyClassPage({ selectedClass, onOpenSettings }: Props) {
       </div>
 
       {group ? (
-        <WeeklyTimetable target="groups" targetId={group.id} week={week} />
+        <WeeklyTimetable
+          label={formatClass(selectedClass)}
+          target="groups"
+          targetId={group.id}
+          week={week}
+        />
       ) : (
         <div className="mt-4 max-w-lg rounded-lg border border-line bg-subtle px-4 py-3">
           {isPending || isError ? (
