@@ -1,3 +1,4 @@
+import { MyLessonsPage } from './pages/MyLessonsPage'
 import { Navigate, Route, Routes } from 'react-router'
 import { StudentLayout } from './components/StudentLayout'
 import { AskPage } from './pages/AskPage'
@@ -14,6 +15,7 @@ export function App() {
         <Route path="weekly/rooms" element={<StudentPage view="rooms" />} />
         <Route path="today" element={<StudentPage view="today" />} />
         <Route path="ask" element={<AskPage />} />
+        <Route path="teacher/me" element={<MyLessonsPage />} />
         <Route path="teacher/login" element={<TeacherLoginPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/weekly" replace />} />

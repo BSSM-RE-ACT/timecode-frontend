@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Navigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { CONSENT_ITEMS, type Me } from '@timecode/api'
 import { AlertBanner, Button } from '@timecode/ui'
 import { useConsent, useLogin, useLogout, useMe } from '../auth'
@@ -60,6 +60,12 @@ function Account({ me }: { me: Me }) {
         {me.name !== me.email && <p className="font-medium text-fg">{me.name}</p>}
         <p className="break-all text-fg-secondary">{me.email}</p>
       </div>
+      <Link
+        to="/teacher/me"
+        className="flex min-h-11 items-center justify-center rounded-md bg-brand-500 px-4 text-sm font-medium text-surface hover:bg-brand-600"
+      >
+        내 수업 시간표
+      </Link>
       <Button
         variant="secondary"
         className="h-11"
