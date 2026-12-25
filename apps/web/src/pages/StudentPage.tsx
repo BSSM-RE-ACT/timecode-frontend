@@ -53,12 +53,3 @@ export function StudentPage({ view }: Props) {
     </section>
   )
 }
-
-export function TeacherLoginPage() {
-  return (
-    <section>
-      <h1 className="text-xl font-bold md:text-2xl">교사 로그인</h1>
-      <p className="mt-3 text-sm text-fg-secondary">교사 로그인 기능 준비 중</p>
-    </section>
-  )
-}

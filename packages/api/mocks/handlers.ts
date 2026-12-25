@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { opsHandlers } from './ops'
 import { adminScheduleHandlers } from './admin-schedule'
 import { askHandlers } from './ask'
+import { authHandlers } from './auth'
 import { assistantHandlers } from './assistant'
 import { hoursHandlers } from './hours'
 import { masterHandlers } from './master'
@@ -67,6 +68,9 @@ export const handlers = [
     localStorage.setItem(MOCK_USER_KEY, 'super_admin')
     return new HttpResponse(null, { status: 204 })
   }),
+
+  // 사용자 웹 교직원 로그인 (mocks/auth.ts)
+  ...authHandlers,
 
   // 관리자 시간표 편집: 3단 보기 데이터·변경·경고·이력·칸 고정·휴일·교시표 (mocks/admin-schedule.ts)
   ...adminScheduleHandlers,

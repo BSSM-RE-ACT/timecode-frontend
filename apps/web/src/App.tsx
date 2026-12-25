@@ -1,7 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { StudentLayout } from './components/StudentLayout'
 import { AskPage } from './pages/AskPage'
-import { StudentPage, TeacherLoginPage } from './pages/StudentPage'
+import { StudentPage } from './pages/StudentPage'
+import { TeacherLoginPage } from './pages/TeacherLoginPage'
 
 export function App() {
   return (

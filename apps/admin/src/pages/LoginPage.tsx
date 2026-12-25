@@ -1,4 +1,5 @@
 import { Navigate, useLocation, useSearchParams } from 'react-router'
+import { CONSENT_ITEMS } from '@timecode/api'
 import { AlertBanner, Button, LogoMark } from '@timecode/ui'
 import { isAdmin, useConsent, useLogin, useLogout, useMe } from '../auth'
 
@@ -106,9 +107,3 @@ function ConsentForm() {
     </main>
   )
 }
-
-const CONSENT_ITEMS = [
-  ['목적', '교직원 확인, 권한 관리, 접속 기록 확인'],
-  ['항목', '이름, 이메일, 구글 계정 식별값, 로그인 기록(시각·IP·브라우저)'],
-  ['보관 기간', '계정 정보는 교직원 명단에 있는 동안, 로그인 기록은 90일'],
-] as const
