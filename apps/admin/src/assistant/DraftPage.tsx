@@ -11,7 +11,7 @@ import { Validation } from '../pages/changes/Validation'
 import { Field, inputClass } from '../pages/changes/fields'
 import { request } from '../schedule/http'
 import { useScheduleMutation } from '../schedule/queries'
-import { showSnackbar } from '../schedule/snackbar'
+import { showSnackbar } from '../schedule/snackbarStore'
 import { useDrafts } from './api'
 import { editsOf, INTENTS, toChanges, type Edits } from './draft'
 

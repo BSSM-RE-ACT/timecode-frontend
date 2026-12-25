@@ -22,7 +22,7 @@ import { query, request } from '../../schedule/http'
 import { useLockToggle } from '../../schedule/locks'
 import { namesOf } from '../../schedule/names'
 import { useBoard, useScheduleMutation } from '../../schedule/queries'
-import { showSnackbar } from '../../schedule/snackbar'
+import { showSnackbar } from '../../schedule/snackbarStore'
 import { UndoButtons } from '../../schedule/UndoButtons'
 import { useUndo } from '../../schedule/useUndo'
 import {

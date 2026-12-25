@@ -8,7 +8,7 @@ import { nextSchoolDay, shortDate, shortTime, today } from '../../schedule/dates
 import { ApiError, query, request } from '../../schedule/http'
 import { namesOf } from '../../schedule/names'
 import { useBoard, useScheduleMutation } from '../../schedule/queries'
-import { showSnackbar } from '../../schedule/snackbar'
+import { showSnackbar } from '../../schedule/snackbarStore'
 import { UndoButtons } from '../../schedule/UndoButtons'
 import { useUndo } from '../../schedule/useUndo'
 import { ConfirmDialog } from './ConfirmDialog'

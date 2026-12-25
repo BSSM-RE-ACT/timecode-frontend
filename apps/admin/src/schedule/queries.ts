@@ -8,7 +8,7 @@ import type {
 } from '@timecode/api'
 import { mondayOf } from './dates'
 import { request } from './http'
-import { showSnackbar } from './snackbar'
+import { showSnackbar } from './snackbarStore'
 
 /** 한 주(월~금) 전체 시간표와 교사·학급·교실·과목 이름. week 는 그 주의 아무 날짜 */
 export function useBoard(date: string) {
