@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { opsHandlers } from './ops'
 import { adminScheduleHandlers } from './admin-schedule'
+import { askHandlers } from './ask'
 import { assistantHandlers } from './assistant'
 import { hoursHandlers } from './hours'
 import { masterHandlers } from './master'
@@ -79,6 +80,9 @@ export const handlers = [
 
   // 시간표·선택 목록 (가상 샘플, mocks/timetable.ts)
   ...timetableHandlers,
+
+  // 말로 시간표 물어보기 (mocks/ask.ts)
+  ...askHandlers,
 
   // 운영 탭 (mocks/ops.ts)
   ...opsHandlers,

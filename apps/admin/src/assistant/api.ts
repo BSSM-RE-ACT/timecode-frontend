@@ -1,13 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import type { AssistantDraft, NoticeRead, SheetExport, SheetFit } from '@timecode/api'
+import type { AssistantDrafts, NoticeRead, SheetExport, SheetFit } from '@timecode/api'
 import { request, send, toApiError } from '../http'
 
-/** AI 도우미 API (백엔드 TCB-43). 초안만 받고, 저장은 기존 변경·업로드 API로 한다. */
+/** AI 도우미 API (백엔드 TCB-43·45). 초안만 받고, 저장은 기존 변경·업로드 API로 한다. */
 
-export const useDraft = () =>
+export const useDrafts = () =>
   useMutation({
     mutationFn: (text: string) =>
-      request<AssistantDraft>('POST', '/admin/assistant/draft', { text }),
+      request<AssistantDrafts>('POST', '/admin/assistant/drafts', { text }),
   })
 
 export const useNotice = (date: string) =>

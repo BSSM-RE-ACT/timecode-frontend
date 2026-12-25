@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import type { AssistantDraft, ChangeValidation } from '@timecode/api'
+import type { AssistantDraft, AssistantDrafts, ChangeValidation } from '@timecode/api'
 import { AlertBanner, Button, cn } from '@timecode/ui'
 import { errorText } from '../http'
 import { Page } from '../layout/Page'
@@ -12,7 +12,7 @@ import { Field, inputClass } from '../pages/changes/fields'
 import { request } from '../schedule/http'
 import { useScheduleMutation } from '../schedule/queries'
 import { showSnackbar } from '../schedule/snackbar'
-import { useDraft } from './api'
+import { useDrafts } from './api'
 import { editsOf, INTENTS, toChanges, type Edits } from './draft'
 
 const EXAMPLES = [
@@ -24,19 +24,17 @@ const EXAMPLES = [
 
 export function DraftPage() {
   const [text, setText] = useState('')
-  const [savedDate, setSavedDate] = useState<string | null>(null)
-  const ask = useDraft()
+  const ask = useDrafts()
 
   function submit() {
     if (!text.trim() || ask.isPending) return
-    setSavedDate(null)
     ask.mutate(text.trim())
   }
 
   return (
     <Page
       title="AI 도우미"
-      description="바뀐 일을 적으면 변경 초안을 만들어요. 확인하고 등록해야 저장돼요."
+      description="바뀐 일을 적거나 메신저 글을 붙여넣으면 변경 초안을 만들어요. 확인하고 등록해야 저장돼요."
       tabs={TABS.assistant}
     >
       <form
@@ -48,14 +46,14 @@ export function DraftPage() {
       >
         <Field label="무엇이 바뀌었나요?">
           <textarea
-            rows={2}
-            maxLength={200}
+            rows={3}
+            maxLength={3000}
             className={cn(inputClass, 'h-auto resize-y py-2.5')}
             placeholder={EXAMPLES[0]}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              // 한글을 조합하는 중의 Enter 는 글자를 끝내는 키다
+              // 여러 줄은 Shift+Enter. 한글을 조합하는 중의 Enter 는 글자를 끝내는 키다
               if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
               e.preventDefault()
               submit()
@@ -86,27 +84,59 @@ export function DraftPage() {
           {errorText(ask.error)}
         </AlertBanner>
       )}
-      {savedDate ? (
-        <AlertBanner
-          tone="success"
-          label="등록"
-          action={<Link to={`/assistant/notice?date=${savedDate}`}>안내문 만들기</Link>}
-        >
-          변경을 등록했어요.
-        </AlertBanner>
-      ) : (
-        ask.data && (
-          <DraftReview
-            key={ask.submittedAt}
-            draft={ask.data}
-            onSaved={(date) => {
-              setSavedDate(date)
-              setText('')
-            }}
-          />
-        )
-      )}
+      {ask.data && <Drafts key={ask.submittedAt} data={ask.data} />}
     </Page>
+  )
+}
+
+function Drafts({ data }: { data: AssistantDrafts }) {
+  /** 등록한 초안의 번호 → 날짜 */
+  const [saved, setSaved] = useState<Readonly<Record<number, string>>>({})
+  const many = data.items.length > 1
+
+  return (
+    <div className="flex max-w-[720px] flex-col gap-8">
+      {many && (
+        <p className="text-sm text-fg-secondary" role="status">
+          초안 {data.items.length}개 · 등록 {Object.keys(saved).length}개
+        </p>
+      )}
+      {data.items.map(({ text, draft }, i) => (
+        <div key={i} className="flex flex-col gap-3">
+          {many && (
+            <p className="border-l-2 border-line-strong pl-3 text-sm text-fg-muted">{text}</p>
+          )}
+          {saved[i] ? (
+            <AlertBanner
+              tone="success"
+              label="등록"
+              action={<Link to={`/assistant/notice?date=${saved[i]}`}>안내문 만들기</Link>}
+            >
+              변경을 등록했어요.
+            </AlertBanner>
+          ) : (
+            <DraftReview
+              draft={draft}
+              onSaved={(date) => setSaved((before) => ({ ...before, [i]: date }))}
+            />
+          )}
+        </div>
+      ))}
+      {data.items.length === 0 && (
+        <AlertBanner tone="changed" label="확인">
+          변경으로 읽은 줄이 없어요.
+        </AlertBanner>
+      )}
+      {data.skipped.length > 0 && (
+        <AlertBanner label="넘긴 줄">
+          <ul>
+            {data.skipped.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        </AlertBanner>
+      )}
+    </div>
   )
 }
 

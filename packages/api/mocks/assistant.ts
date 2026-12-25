@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import type { AssistantAsk, AssistantDraft, SheetFit } from '../src/assistant'
+import type { AssistantAsk, AssistantDraft, AssistantDrafts, SheetFit } from '../src/assistant'
 import { mockBoard, mockFreeTeachers } from './admin-schedule'
 
 /** AI 도우미 목. 모델 대신 '교체'·'휴강'·그 밖(보강)만 가려서 다음 수업일의 첫 수업으로 초안을 만든다. */
@@ -94,9 +94,14 @@ const FIT: SheetFit = {
 }
 
 export const assistantHandlers = [
-  http.post('/api/admin/assistant/draft', async ({ request }) =>
-    HttpResponse.json(draft(((await request.json()) as AssistantAsk).text)),
-  ),
+  http.post('/api/admin/assistant/drafts', async ({ request }) => {
+    const { text } = (await request.json()) as AssistantAsk
+    const lines = text.split('\n').filter((line) => line.trim())
+    const all = lines.map((line) => ({ text: line, draft: draft(line) }))
+    const items = lines.length > 1 ? all.filter((x) => x.draft.intent !== 'other') : all
+    const skipped = all.filter((x) => !items.includes(x)).map((x) => x.text)
+    return HttpResponse.json({ items, skipped } satisfies AssistantDrafts)
+  }),
   http.get('/api/admin/assistant/notice', ({ request }) => {
     const date = new URL(request.url).searchParams.get('date') ?? nextDay()
     const [, month, day] = date.split('-').map(Number)

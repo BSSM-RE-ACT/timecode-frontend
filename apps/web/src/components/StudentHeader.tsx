@@ -7,6 +7,7 @@ const navigation = [
   { label: '학급', to: '/weekly' },
   { label: '선생님', to: '/weekly/teachers' },
   { label: '교실', to: '/weekly/rooms' },
+  { label: '물어보기', to: '/ask' },
 ] as const
 
 type Props = {
