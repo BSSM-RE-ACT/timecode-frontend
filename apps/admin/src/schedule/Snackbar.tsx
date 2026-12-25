@@ -1,4 +1,4 @@
-import { hideSnackbar, useSnackbar } from './snackbar'
+import { hideSnackbar, useSnackbar } from './snackbarStore'
 
 /** AdminLayout 에 한 번만 둔다. 띄울 때는 showSnackbar() */
 export function Snackbar() {

@@ -6,7 +6,7 @@ import { TABS } from '../layout/nav'
 import { QueryGate } from '../master/ui'
 import { Field, inputClass } from '../pages/changes/fields'
 import { nextSchoolDay, today } from '../schedule/dates'
-import { showSnackbar } from '../schedule/snackbar'
+import { showSnackbar } from '../schedule/snackbarStore'
 import { useNotice } from './api'
 
 export function NoticePage() {

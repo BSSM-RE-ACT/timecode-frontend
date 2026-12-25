@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { request } from './http'
 import { useScheduleMutation } from './queries'
-import { showSnackbar } from './snackbar'
+import { showSnackbar } from './snackbarStore'
 
 /** 내가 한 최근 작업을 취소·다시 실행 (관리자별) */
 export function useUndo() {

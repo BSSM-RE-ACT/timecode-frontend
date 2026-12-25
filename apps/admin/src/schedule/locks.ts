@@ -2,7 +2,7 @@ import type { BoardCell, LockCreate, LockRead } from '@timecode/api'
 import { weekday } from './dates'
 import { request } from './http'
 import { useLocks, useScheduleMutation } from './queries'
-import { showSnackbar } from './snackbar'
+import { showSnackbar } from './snackbarStore'
 
 /** 이 칸을 잠그고 있는 고정들. 백엔드 conflict.py 의 _lock_matches 와 같은 규칙 */
 export function locksOn(locks: LockRead[], date: string, cell: BoardCell) {

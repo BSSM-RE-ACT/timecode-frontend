@@ -8,7 +8,7 @@ import {
   usePeriodSets,
   useScheduleMutation,
 } from '../../schedule/queries'
-import { showSnackbar } from '../../schedule/snackbar'
+import { showSnackbar } from '../../schedule/snackbarStore'
 import { useUndo } from '../../schedule/useUndo'
 import { Field, FieldGroup, inputClass, Segmented } from './fields'
 

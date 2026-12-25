@@ -1,7 +1,7 @@
 import type { ChangeBatchRead } from '@timecode/api'
 import { request } from '../schedule/http'
 import { useScheduleMutation } from '../schedule/queries'
-import { showSnackbar } from '../schedule/snackbar'
+import { showSnackbar } from '../schedule/snackbarStore'
 import { useSwap } from './api'
 import type { SwapDraft } from './useSwapDraft'
 
