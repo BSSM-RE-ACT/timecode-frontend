@@ -1,4 +1,6 @@
 export { createApi, type Api } from './client'
+export { createSessionFetch } from './session'
+export { CONSENT_ITEMS, type Me } from './auth'
 export type { paths, components } from './schema'
 export type * from './ops'
 export type * from './admin-schedule'

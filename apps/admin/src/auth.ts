@@ -1,16 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { Me } from '@timecode/api'
 import { sessionFetch } from './session'
 
 /** 관리자 웹 전용 로그인. 사용자 웹(/api/auth)과 세션이 따로다. */
 const AUTH = '/api/admin/auth'
-
-/** GET /api/admin/auth/me 응답 */
-export type Me = {
-  id: number
-  email: string
-  name: string
-  roles: string[]
-}
 
 const USE_MOCK = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false'
 

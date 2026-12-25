@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router'
 import { cn, LogoMark } from '@timecode/ui'
+import { useMe } from '../auth'
 import { formatClass, type StudentClass } from '../student-preferences'
 
 const navigation = [
@@ -16,6 +17,7 @@ type Props = {
 }
 
 export function StudentHeader({ selectedClass, onOpenSettings }: Props) {
+  const me = useMe()
   const classLabel = formatClass(selectedClass)
 
   return (
@@ -72,9 +74,9 @@ export function StudentHeader({ selectedClass, onOpenSettings }: Props) {
           </button>
           <NavLink
             to="/teacher/login"
-            className="hidden min-h-11 items-center whitespace-nowrap text-sm text-fg-secondary md:flex"
+            className="flex min-h-11 items-center whitespace-nowrap text-[13px] text-fg-secondary md:text-sm"
           >
-            교사 로그인
+            {me.data ? '내 계정' : '교사 로그인'}
           </NavLink>
         </div>
       </div>
