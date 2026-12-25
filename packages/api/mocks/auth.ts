@@ -6,6 +6,8 @@ import { http, HttpResponse } from 'msw'
  */
 const KEY = 'timecode:mock-teacher'
 
+export const isMockTeacherLoggedIn = () => localStorage.getItem(KEY) === 'in'
+
 const teacher = {
   id: 1,
   email: 'teacher@bssm.hs.kr',
@@ -18,7 +20,7 @@ const unauthorized = () => HttpResponse.json({ detail: '로그인이 필요합�
 
 export const authHandlers = [
   http.get('/api/auth/me', () =>
-    localStorage.getItem(KEY) === 'in' ? HttpResponse.json(teacher) : unauthorized(),
+    isMockTeacherLoggedIn() ? HttpResponse.json(teacher) : unauthorized(),
   ),
   http.post('/api/auth/refresh', unauthorized),
   http.post('/api/auth/consent', () => {

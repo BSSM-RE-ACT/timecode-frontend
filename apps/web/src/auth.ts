@@ -7,7 +7,7 @@ const AUTH = '/api/auth'
 const USE_MOCK = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false'
 const meQueryKey = ['me'] as const
 
-const sessionFetch = createSessionFetch(AUTH, 'timecode-refresh')
+export const sessionFetch = createSessionFetch(AUTH, 'timecode-refresh')
 
 /** 로그인한 교직원. 로그인 안 했으면 null. */
 export async function fetchMe(): Promise<Me | null> {
@@ -47,6 +47,7 @@ export function useLogin() {
         return
       }
       await fetch(`${AUTH}/mock-login`, { method: 'POST' })
+      forgetTimetables(qc)
       await qc.invalidateQueries({ queryKey: meQueryKey })
     },
   })
