@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { currentWeekStart, parseWeek, shiftWeek, weekLabel } from './weekly-date'
+import { currentWeekStart, monthWeekLabel, parseWeek, shiftWeek, weekLabel } from './weekly-date'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -30,4 +30,10 @@ describe('주간 시간표 날짜', () => {
     '유효하지 않은 주를 거부한다 (%s)',
     (value) => expect(parseWeek(value)).toBeNull(),
   )
+})
+
+it('몇째 주인지 목요일이 있는 달로 센다', () => {
+  expect(monthWeekLabel('2026-11-16')).toBe('11월 셋째 주')
+  expect(monthWeekLabel('2026-12-28')).toBe('12월 다섯째 주')
+  expect(monthWeekLabel('2026-06-29')).toBe('7월 첫째 주')
 })

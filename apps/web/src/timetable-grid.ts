@@ -1,0 +1,230 @@
+import type { TimetableTarget } from './timetable-targets'
+
+export type GridLesson = {
+  period: number
+  group: string
+  subject: string
+  teacher: string
+  room: string
+  status: 'normal' | 'changed' | 'cancelled' | 'event'
+  /** 바뀐 수업이면 무엇이 무엇으로 바뀌었는지. about은 바뀌지 않은 과목 이름 */
+  change: { from: string; to: string; about: string } | null
+}
+export type GridDay = { date: string; lessons: GridLesson[] }
+
+/** 표의 한 칸. 이어지는 같은 수업은 한 칸으로 묶는다 */
+export type Block = { start: number; end: number; lessons: GridLesson[] }
+
+export type Period = { number: number; start: string; end: string }
+
+type Named = { name: string } | null
+type ApiLesson = { subject: Named; teachers: { name: string }[]; room: Named }
+type ApiCell = ApiLesson & {
+  period_number: number
+  group: { name: string }
+  status: GridLesson['status']
+  changed: boolean
+  original: ApiLesson | null
+}
+
+const teacherNames = ({ teachers }: ApiLesson) => teachers.map(({ name }) => name).join(', ')
+
+/** '1학년 2반' → '1-2' */
+export function shortGroup(name: string) {
+  return name.replace(/^(\d+)학년 (\d+)반$/, '$1-$2')
+}
+
+function readChange(cell: ApiCell): GridLesson['change'] {
+  const { original, status } = cell
+  const subject = cell.subject?.name ?? ''
+  // 휴강·행사로 바뀌면 응답의 과목은 원래 과목 그대로다
+  if (status === 'cancelled' || status === 'event')
+    return {
+      from: original?.subject?.name || subject,
+      to: status === 'event' ? '행사' : '휴강',
+      about: '',
+    }
+  if (!cell.changed) return null
+
+  const to = subject || '과목 미등록'
+  if (!original) return { from: '', to, about: '' }
+
+  const before = original.subject?.name ?? ''
+  if (before !== subject) return { from: before, to, about: '' }
+  if (teacherNames(original) !== teacherNames(cell))
+    return { from: teacherNames(original), to: teacherNames(cell) || '교사 미정', about: subject }
+  if (original.room?.name !== cell.room?.name)
+    return {
+      from: original.room?.name ?? '',
+      to: cell.room?.name ?? '교실 미정',
+      about: subject,
+    }
+  return { from: '', to, about: '' }
+}
+
+/**
+ * 표에 그릴 수업. 응답 형식은 readLessonDays가 먼저 확인한다.
+ * 교사 이름이 들어 있으므로 기기에 저장하지 않는다.
+ */
+export function readGridDays(data: { days: { date: string; cells: ApiCell[] }[] }): GridDay[] {
+  return data.days
+    .map(({ date, cells }) => ({
+      date,
+      lessons: cells
+        .map((cell) => ({
+          period: cell.period_number,
+          group: shortGroup(cell.group.name),
+          subject: cell.status === 'event' ? '행사' : (cell.subject?.name ?? ''),
+          teacher: teacherNames(cell),
+          room: cell.room?.name ?? '',
+          status: cell.status,
+          change: readChange(cell),
+        }))
+        .sort((a, b) => a.period - b.period),
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** 월~금은 늘 보여 주고, 주말은 수업이 있을 때만 보여 준다 */
+export function visibleDays(days: GridDay[]) {
+  return days.filter(({ date, lessons }) => {
+    const weekday = new Date(date).getUTCDay()
+    return (weekday >= 1 && weekday <= 5) || lessons.length > 0
+  })
+}
+
+const sameLesson = (a: GridLesson, b: GridLesson) =>
+  JSON.stringify({ ...a, period: 0 }) === JSON.stringify({ ...b, period: 0 })
+
+/** 이어지는 같은 수업을 한 칸으로 묶는다. 점심시간을 사이에 둔 수업은 묶지 않는다 */
+export function toBlocks(lessons: GridLesson[], lunchAfter: number | null): Block[] {
+  const blocks: Block[] = []
+  for (const block of toSlots(lessons)) {
+    const last = blocks.at(-1)
+    const [lesson] = block.lessons
+    const [previous] = last?.lessons ?? []
+    if (
+      last &&
+      lesson &&
+      previous &&
+      last.lessons.length === 1 &&
+      block.lessons.length === 1 &&
+      last.end + 1 === block.start &&
+      last.end !== lunchAfter &&
+      sameLesson(previous, lesson)
+    )
+      last.end = block.end
+    else blocks.push(block)
+  }
+  return blocks
+}
+
+/** 교시마다 한 칸. 같은 교시에 수업이 여럿이면(합반) 한 칸에 함께 넣는다 */
+export function toSlots(lessons: GridLesson[]): Block[] {
+  const slots = new Map<number, Block>()
+  for (const lesson of lessons) {
+    const slot = slots.get(lesson.period)
+    if (slot) slot.lessons.push(lesson)
+    else slots.set(lesson.period, { start: lesson.period, end: lesson.period, lessons: [lesson] })
+  }
+  return [...slots.values()]
+}
+
+export function periodLabel({ start, end }: Block) {
+  return start === end ? `${start}교시` : `${start}–${end}교시`
+}
+
+export type ChangedBlock = Block & { date: string }
+
+export function changedBlocks(days: GridDay[], lunchAfter: number | null): ChangedBlock[] {
+  return days.flatMap(({ date, lessons }) =>
+    toBlocks(lessons, lunchAfter)
+      .filter((block) => block.lessons.some(({ change }) => change))
+      .map((block) => ({ ...block, date })),
+  )
+}
+
+/** 실제로 하는 수업 시간 수. 합반은 한 시간으로 센다 */
+export function countHours(days: GridDay[]) {
+  return days.reduce(
+    (sum, { lessons }) =>
+      sum + toSlots(lessons.filter(({ status }) => status !== 'cancelled')).length,
+    0,
+  )
+}
+
+export function weekSummary(
+  target: TimetableTarget,
+  days: GridDay[],
+  changed: number,
+  isThisWeek: boolean,
+) {
+  const changedText = `${isThisWeek ? '이번 주 ' : ''}바뀐 수업 ${changed}건`
+  if (target === 'groups') return changedText
+  const hours = countHours(days)
+  return target === 'rooms'
+    ? `빈 칸 = 사용 가능 · 주 ${hours}시간 사용`
+    : `주 ${hours}시간 · ${changedText}`
+}
+
+const TIME = /^\d{2}:\d{2}/
+
+export function readPeriods(data: unknown): Period[] {
+  if (!Array.isArray(data)) throw new Error('교시 시각의 형식이 올바르지 않아요.')
+  return data.map((item: { number?: unknown; start_time?: unknown; end_time?: unknown } | null) => {
+    if (
+      typeof item?.number !== 'number' ||
+      typeof item.start_time !== 'string' ||
+      typeof item.end_time !== 'string' ||
+      !TIME.test(item.start_time) ||
+      !TIME.test(item.end_time)
+    )
+      throw new Error('교시 시각의 형식이 올바르지 않아요.')
+    return {
+      number: item.number,
+      start: item.start_time.slice(0, 5),
+      end: item.end_time.slice(0, 5),
+    }
+  })
+}
+
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+
+/** 교시 사이가 30분 이상 비면 점심시간으로 본다 */
+export function findLunch(periods: Period[]) {
+  for (const [index, period] of periods.entries()) {
+    const next = periods[index + 1]
+    if (next && minutes(next.start) - minutes(period.end) >= 30)
+      return { after: period.number, start: period.end, end: next.start }
+  }
+  return null
+}
+
+export type Now = { date: string; time: string }
+
+export function currentPeriod(periods: Period[], time: string) {
+  return periods.find(({ start, end }) => start <= time && time < end)
+}
+
+/** 지금 수업과 다음 수업. 오늘 남은 수업이 없으면 null */
+export function nowLessons(
+  days: GridDay[],
+  periods: Period[],
+  lunchAfter: number | null,
+  now: Now,
+) {
+  const today = days.find(({ date }) => date === now.date)
+  if (!today) return null
+  const blocks = toBlocks(
+    today.lessons.filter(({ status }) => status !== 'cancelled'),
+    lunchAfter,
+  )
+  const period = currentPeriod(periods, now.time)
+  const current = period && blocks.find((b) => b.start <= period.number && period.number <= b.end)
+  const next = blocks.find((block) => {
+    const start = periods.find(({ number }) => number === block.start)?.start
+    return start !== undefined && start > now.time
+  })
+  if (!current && !next) return null
+  return { current: current && { block: current, period }, next }
+}

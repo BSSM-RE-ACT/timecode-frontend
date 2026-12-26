@@ -44,3 +44,15 @@ export function weekLabel(week: string) {
   const label = (day: string) => (sameYear ? day.slice(5) : day).replaceAll('-', '.')
   return `${label(week)} — ${label(friday)}`
 }
+
+const ORDINALS = ['첫째', '둘째', '셋째', '넷째', '다섯째']
+
+/** '11월 셋째 주'. 두 달에 걸친 주는 목요일이 있는 달로 센다 */
+export function monthWeekLabel(week: string) {
+  const thursday = addDays(parseDay(week), 3)
+  return `${thursday.getUTCMonth() + 1}월 ${ORDINALS[Math.ceil(thursday.getUTCDate() / 7) - 1]} 주`
+}
+
+export function weekdayLabel(date: string) {
+  return '일월화수목금토'[parseDay(date).getUTCDay()]
+}

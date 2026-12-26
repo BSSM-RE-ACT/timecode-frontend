@@ -1,80 +1,165 @@
-import { useEffect } from 'react'
-import { saveLastWeek } from '../offline-timetable'
-import { readLessonDays, type LessonDay } from '../lesson-days'
+import { useEffect, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { LessonList } from './LessonList'
-import { WeeklyQueryStatus } from './WeeklyQueryStatus'
+import { cn } from '@timecode/ui'
+import { readLessonDays } from '../lesson-days'
+import { saveLastWeek } from '../offline-timetable'
+import {
+  changedBlocks,
+  countHours,
+  findLunch,
+  nowLessons,
+  readGridDays,
+  readPeriods,
+  visibleDays,
+  weekSummary,
+} from '../timetable-grid'
 import {
   WeeklyRequestError,
   retryWeeklyRequest,
   targetLabels,
   type TimetableTarget,
 } from '../timetable-targets'
+import { useNow } from '../use-now'
+import { useWeek } from '../use-week'
+import { ChangedLessons, NowBar, NowCard, WeekStats } from './WeeklyAside'
+import { WeeklyGrid } from './WeeklyGrid'
+import { WeeklyQueryStatus } from './WeeklyQueryStatus'
+import { WeekNavigation } from './WeekNavigation'
+
+async function fetchJson(path: string, params: Record<string, string>, signal: AbortSignal) {
+  const response = await fetch(`${path}?${new URLSearchParams(params)}`, { signal })
+  if (!response.ok) throw new WeeklyRequestError(response.status)
+  return response.json()
+}
 
 async function fetchTimetable(
   target: TimetableTarget,
   targetId: number,
   week: string,
   signal: AbortSignal,
-): Promise<LessonDay[]> {
-  const params = new URLSearchParams({ week })
-  const response = await fetch(`/api/timetable/${target}/${targetId}?${params}`, { signal })
-  if (!response.ok) {
-    throw new WeeklyRequestError(response.status)
-  }
-
-  return readLessonDays(await response.json(), week)
+) {
+  const data = await fetchJson(`/api/timetable/${target}/${targetId}`, { week }, signal)
+  // 기기에 저장하는 값(lessonDays)에는 교사 이름이 없고, 화면에만 쓰는 값(gridDays)에는 있다
+  return { lessonDays: readLessonDays(data, week), gridDays: readGridDays(data) }
 }
 
-type Props = { label: string; target: TimetableTarget; targetId: number; week: string }
+type Props = {
+  title: ReactNode
+  /** 오프라인 화면에 저장할 이름 */
+  label: string
+  target: TimetableTarget
+  targetId: number | null
+  /** 조회할 대상이 아직 없을 때 표 대신 보여 줄 내용 */
+  children: ReactNode
+}
 
-export function WeeklyTimetable({ label, target, targetId, week }: Props) {
-  const {
-    data: days,
-    dataUpdatedAt,
-    isPending,
-    isError,
-    error,
-    refetch,
-  } = useQuery({
+export function WeeklyTimetable({ title, label, target, targetId, children }: Props) {
+  const { week, currentWeek, setWeek } = useWeek()
+  const now = useNow()
+  const isThisWeek = week === currentWeek
+  const isGroup = target === 'groups'
+
+  const { data, dataUpdatedAt, isPending, isError, error, refetch } = useQuery({
     retry: retryWeeklyRequest,
     queryKey: ['weekly-timetable', target, targetId, week],
-    queryFn: ({ signal }) => fetchTimetable(target, targetId, week, signal),
+    queryFn: ({ signal }) => fetchTimetable(target, targetId!, week, signal),
+    enabled: targetId !== null,
+  })
+  // 단축 수업 날에는 교시 시각이 다르다. 이번 주에는 오늘의 시각을 보여 준다.
+  const periodDate = isThisWeek ? now.date : week
+  // 교시 시각을 받지 못해도 시각만 빼고 시간표는 보여 준다
+  const { data: periods = [] } = useQuery({
+    retry: retryWeeklyRequest,
+    queryKey: ['periods', periodDate],
+    queryFn: async ({ signal }) =>
+      readPeriods(await fetchJson('/api/periods', { date: periodDate }, signal)),
+    enabled: targetId !== null,
   })
 
+  const lessonDays = isError ? undefined : data?.lessonDays
   useEffect(() => {
-    if (days && !isError) saveLastWeek({ label, week, updatedAt: dataUpdatedAt, days })
-  }, [label, week, dataUpdatedAt, days, isError])
+    if (lessonDays) saveLastWeek({ label, week, updatedAt: dataUpdatedAt, days: lessonDays })
+  }, [label, week, dataUpdatedAt, lessonDays])
 
-  const cells = days?.flatMap(({ lessons }) => lessons) ?? []
-  const lessons = cells.filter(({ status }) => status === 'normal' || status === 'changed').length
-  const changed = cells.filter(({ status }) => status === 'changed').length
-  const cancelled = cells.filter(({ status }) => status === 'cancelled').length
+  const days = isError || !data ? null : visibleDays(data.gridDays)
+  const isEmpty = days?.every(({ lessons }) => lessons.length === 0)
+  const lunch = findLunch(periods)
+  const lunchAfter = lunch?.after ?? null
+  const changed = days ? changedBlocks(days, lunchAfter) : []
+  const nowInfo = isGroup && days ? nowLessons(days, periods, lunchAfter, now) : null
+  const changedTitle = isThisWeek ? '이번 주 바뀐 수업' : '바뀐 수업'
+
   return (
-    <>
-      <section
-        aria-labelledby="weekly-summary-title"
-        className="mt-4 max-w-lg rounded-lg border border-line bg-subtle px-4 py-3"
-      >
-        <h2 id="weekly-summary-title" className="text-sm font-semibold">
-          주간 요약
-        </h2>
-        {isPending || isError ? (
-          <WeeklyQueryStatus
-            label={targetLabels[target].name + ' 시간표'}
-            error={error}
-            onRetry={() => void refetch()}
-          />
+    <section className="mt-4 md:mt-0 lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-10">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div
+            className={cn(
+              'flex min-w-0 flex-1 flex-col',
+              isGroup && 'md:flex-row md:flex-wrap md:items-baseline md:gap-x-2.5',
+            )}
+          >
+            {title}
+            {days && !isEmpty && (
+              <p
+                className={cn(
+                  'text-xs leading-[1.5] text-fg-secondary md:text-sm',
+                  isGroup && 'hidden md:block',
+                )}
+              >
+                {weekSummary(target, days, changed.length, isThisWeek)}
+              </p>
+            )}
+          </div>
+          <WeekNavigation week={week} currentWeek={currentWeek} onChange={setWeek} compact />
+        </div>
+
+        {targetId === null ? (
+          children
+        ) : days ? (
+          isEmpty ? (
+            <p role="status" className="py-12 text-center text-sm text-fg-secondary">
+              선택한 주에 등록된 시간표가 없어요.
+            </p>
+          ) : (
+            <>
+              {nowInfo && <NowBar {...nowInfo} />}
+              <WeeklyGrid
+                caption={`${label} 주간 시간표`}
+                target={target}
+                days={days}
+                periods={periods}
+                lunch={lunch}
+                now={now}
+              />
+            </>
+          )
         ) : (
-          <p className="mt-1 text-sm text-fg-secondary" role="status">
-            {cells.length === 0
-              ? '선택한 주에 등록된 시간표가 없어요.'
-              : `수업 ${lessons}교시 · 변경 ${changed}건 · 휴강 ${cancelled}건`}
-          </p>
+          (isPending || isError) && (
+            <div className="mt-4 max-w-lg rounded-lg border border-line bg-subtle px-4 py-3">
+              <WeeklyQueryStatus
+                label={targetLabels[target].name + ' 시간표'}
+                error={error}
+                onRetry={() => void refetch()}
+              />
+            </div>
+          )
         )}
-      </section>
-      {/* 주간 그리드(TCF-6)가 나오기 전까지 수업을 날짜별 목록으로 보여 준다 */}
-      {days && !isError && cells.length > 0 && <LessonList days={days} />}
-    </>
+      </div>
+
+      {days && !isEmpty && (
+        <aside className="mt-8 flex flex-col gap-6 lg:mt-0 lg:pt-2">
+          {nowInfo && <NowCard {...nowInfo} />}
+          {!isGroup && (
+            <WeekStats
+              title={isThisWeek ? '이번 주' : '이 주'}
+              hours={countHours(days)}
+              changed={changed.length}
+            />
+          )}
+          <ChangedLessons blocks={changed} target={target} title={changedTitle} />
+        </aside>
+      )}
+    </section>
   )
 }
