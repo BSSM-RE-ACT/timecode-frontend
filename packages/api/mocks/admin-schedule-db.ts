@@ -55,7 +55,7 @@ export const addDays = (s: string, n: number) =>
   new Date(parse(s).getTime() + n * DAY_MS).toISOString().slice(0, 10)
 /** 1=월 ~ 7=일 */
 const weekday = (s: string) => parse(s).getUTCDay() || 7
-const mondayOf = (s: string) => addDays(s, 1 - weekday(s))
+export const mondayOf = (s: string) => addDays(s, 1 - weekday(s))
 /** 휴일·교시표는 날짜가 키라서 로그의 숫자 id 로 20261225 꼴을 쓴다 */
 const dateId = (s: string) => Number(s.replaceAll('-', ''))
 

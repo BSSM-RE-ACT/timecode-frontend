@@ -8,6 +8,7 @@ import askIcon from '../assets/ask.svg'
 import askActiveIcon from '../assets/ask-active.svg'
 import settingsIcon from '../assets/settings.svg'
 import settingsTodayIcon from '../assets/settings-today.svg'
+import { UnreadDot } from './UnreadDot'
 import { useWeeklySearch } from '../use-week'
 
 const weeklyTabs = [
@@ -40,9 +41,9 @@ export function WeeklyTabs() {
   )
 }
 
-type Props = { onOpenSettings: () => void }
+type Props = { hasUnread: boolean; onOpenSettings: () => void }
 
-export function BottomNavigation({ onOpenSettings }: Props) {
+export function BottomNavigation({ hasUnread, onOpenSettings }: Props) {
   const { pathname } = useLocation()
   const weeklySearch = useWeeklySearch()
   const isToday = pathname === '/today'
@@ -69,7 +70,10 @@ export function BottomNavigation({ onOpenSettings }: Props) {
         to={`/weekly${weeklySearch}`}
         className={cn(tabClass, isWeekly ? 'font-medium text-fg' : 'text-fg-muted')}
       >
-        <img src={isWeekly ? weekIcon : weekInactiveIcon} width={20} height={20} alt="" />
+        <span className="relative">
+          <img src={isWeekly ? weekIcon : weekInactiveIcon} width={20} height={20} alt="" />
+          {hasUnread && <UnreadDot className="absolute -top-0.5 -right-1" />}
+        </span>
         주간
       </NavLink>
       <NavLink to="/ask" className={cn(tabClass, isAsk ? 'font-medium text-fg' : 'text-fg-muted')}>

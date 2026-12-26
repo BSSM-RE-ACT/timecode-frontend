@@ -1,6 +1,7 @@
 import { cn } from '@timecode/ui'
 import {
   currentPeriod,
+  periodLabel,
   toBlocks,
   toSlots,
   type Block,
@@ -10,6 +11,8 @@ import {
   type Period,
 } from '../timetable-grid'
 import type { TimetableTarget } from '../timetable-targets'
+import { hasCell } from '../cell-changes'
+import { shortSubject } from '../subject-names'
 import { weekdayLabel } from '../weekly-date'
 
 type Lunch = { after: number; start: string; end: string } | null
@@ -20,6 +23,9 @@ type Props = {
   periods: Period[]
   lunch: Lunch
   now: Now
+  /** 마지막으로 본 뒤 바뀐 칸 (cellKey) */
+  unread?: ReadonlySet<string>
+  onSelect: (date: string, block: Block) => void
 }
 
 function LessonText({
@@ -36,6 +42,7 @@ function LessonText({
   const cancelled = status === 'cancelled'
   const subject = lesson.subject || '과목 미등록'
   const title = cancelled ? '휴강' : isGroup ? subject : lesson.group
+  const short = shortSubject(title)
   const detail = isGroup
     ? [lesson.teacher]
     : [subject, target === 'teachers' ? lesson.room : lesson.teacher]
@@ -45,13 +52,22 @@ function LessonText({
       <p
         className={cn(
           // 좁은 칸에서 네 글자 과목이 한 줄에 들어가게 한다
-          isGroup && title.length > 3 ? 'text-xs' : 'text-[13px]',
-          'line-clamp-2 leading-[1.4] font-medium wrap-anywhere md:text-sm md:leading-[1.3] md:font-bold',
+          isGroup && short.length > 3 ? 'text-xs' : 'text-[13px]',
+          'leading-[1.4] font-medium wrap-anywhere md:text-sm md:leading-[1.3] md:font-bold',
           cancelled ? 'text-cancel-fg' : change ? 'text-changed-fg' : isNow && 'text-brand-600',
           isNow && !change && isGroup && 'md:text-fg',
         )}
       >
-        {title}
+        {short === title ? (
+          title
+        ) : (
+          <>
+            <span aria-hidden="true" className="md:hidden">
+              {short}
+            </span>
+            <span className="sr-only md:not-sr-only">{title}</span>
+          </>
+        )}
         {isNow && (
           <span className="sr-only text-xs font-normal text-brand-600 md:not-sr-only md:ml-1.5">
             지금
@@ -81,11 +97,17 @@ function LessonText({
 
 function BlockCell({
   block,
+  date,
+  isUnread,
+  onSelect,
   target,
   isToday,
   isNow,
 }: {
   block: Block
+  date: string
+  isUnread: boolean
+  onSelect: Props['onSelect']
   target: TimetableTarget
   isToday: boolean
   isNow: boolean
@@ -144,11 +166,32 @@ function BlockCell({
           =
         </span>
       )}
+      {isUnread && (
+        <span className="absolute right-1.5 bottom-1.5 md:top-1.5 md:bottom-auto size-1.5 rounded-full bg-brand-500">
+          <span className="sr-only">새로 바뀜</span>
+        </span>
+      )}
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`${weekdayLabel(date)}요일 ${periodLabel(block)} 자세히`}
+        onClick={() => onSelect(date, block)}
+        className="absolute inset-0.5 cursor-pointer rounded-cell hover:bg-fg/3 focus-visible:-outline-offset-2!"
+      />
     </td>
   )
 }
 
-export function WeeklyGrid({ caption, target, days, periods, lunch, now }: Props) {
+export function WeeklyGrid({
+  caption,
+  target,
+  days,
+  periods,
+  lunch,
+  now,
+  unread,
+  onSelect,
+}: Props) {
   const isGroup = target === 'groups'
   const columns = days.map(({ date, lessons }) => ({
     date,
@@ -262,6 +305,9 @@ export function WeeklyGrid({ caption, target, days, periods, lunch, now }: Props
                   <BlockCell
                     key={date}
                     block={block}
+                    date={date}
+                    isUnread={hasCell(block, date, unread)}
+                    onSelect={onSelect}
                     target={target}
                     isToday={isToday}
                     isNow={

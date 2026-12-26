@@ -1,12 +1,17 @@
-import { periodLabel, type Block, type ChangedBlock, type nowLessons } from '../timetable-grid'
+import { blockKeys, type CellChange } from '../cell-changes'
+import {
+  joinNames,
+  periodLabel,
+  type Block,
+  type ChangedBlock,
+  type nowLessons,
+} from '../timetable-grid'
 import type { TimetableTarget } from '../timetable-targets'
 import { weekdayLabel } from '../weekly-date'
 
 type NowLessons = NonNullable<ReturnType<typeof nowLessons>>
 
-const names = (block: Block, key: 'subject' | 'teacher' | 'room') =>
-  [...new Set(block.lessons.map((lesson) => lesson[key]))].filter(Boolean).join(', ')
-const subjects = (block: Block) => names(block, 'subject') || '과목 미등록'
+const subjects = (block: Block) => joinNames(block, 'subject') || '과목 미등록'
 const isChanged = (block: Block) => block.lessons.some(({ change }) => change)
 
 /** 모바일: 표 위 한 줄 */
@@ -19,7 +24,7 @@ export function NowBar({ current, next }: NowLessons) {
           <span className="text-sm font-medium text-fg">
             {current.period.number}교시 {subjects(current.block)}
           </span>
-          <span className="shrink-0">{names(current.block, 'teacher')}</span>
+          <span className="shrink-0">{joinNames(current.block, 'teacher')}</span>
         </>
       )}
       {next && (
@@ -49,7 +54,7 @@ export function NowCard({ current, next }: NowLessons) {
             {subjects(current.block)}
           </p>
           <p className="text-sm leading-[1.5] text-fg-secondary">
-            {[names(current.block, 'teacher'), names(current.block, 'room')]
+            {[joinNames(current.block, 'teacher'), joinNames(current.block, 'room')]
               .filter(Boolean)
               .join(' · ')}
           </p>
@@ -102,18 +107,26 @@ export function ChangedLessons({
   blocks,
   target,
   title,
+  cells = [],
 }: {
   blocks: ChangedBlock[]
   target: TimetableTarget
   title: string
+  /** 변경 사유. 로그인한 교직원에게만 있다 */
+  cells?: CellChange[]
 }) {
-  if (blocks.length === 0) return null
+  const memos = new Map(cells.map(({ key, memo }) => [key, memo]))
+  const memoOf = (block: ChangedBlock) =>
+    blockKeys(block, block.date)
+      .map((key) => memos.get(key))
+      .find(Boolean)
   return (
-    <section>
+    <section className={blocks.length === 0 ? 'hidden lg:block' : undefined}>
       <h2 className="flex items-baseline gap-1.5 border-b border-line pb-2.5 text-[17px] leading-[1.4] font-bold tracking-[-0.01em]">
         {title}
         <span className="font-mono text-[13px] font-medium text-fg-muted">{blocks.length}</span>
       </h2>
+      {blocks.length === 0 && <p className="py-3 text-sm text-fg-secondary">바뀐 수업이 없어요.</p>}
       <ul>
         {blocks.map((block) => (
           <li
@@ -145,6 +158,11 @@ export function ChangedLessons({
                     )}
                   </p>
                 ),
+            )}
+            {memoOf(block) && (
+              <p className="text-xs leading-[1.4] wrap-anywhere text-fg-secondary">
+                {memoOf(block)}
+              </p>
             )}
           </li>
         ))}

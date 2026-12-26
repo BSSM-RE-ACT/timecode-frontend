@@ -2,6 +2,7 @@ import { NavLink } from 'react-router'
 import { cn, LogoMark } from '@timecode/ui'
 import { useMe } from '../auth'
 import { formatClass, type StudentClass } from '../student-preferences'
+import { UnreadDot } from './UnreadDot'
 import { useWeeklySearch } from '../use-week'
 
 const navigation = [
@@ -14,10 +15,11 @@ const navigation = [
 
 type Props = {
   selectedClass: StudentClass | null
+  hasUnread: boolean
   onOpenSettings: () => void
 }
 
-export function StudentHeader({ selectedClass, onOpenSettings }: Props) {
+export function StudentHeader({ selectedClass, hasUnread, onOpenSettings }: Props) {
   const me = useMe()
   const classLabel = formatClass(selectedClass)
   const weeklySearch = useWeeklySearch()
@@ -48,6 +50,7 @@ export function StudentHeader({ selectedClass, onOpenSettings }: Props) {
                 }
               >
                 {label}
+                {to === '/weekly' && hasUnread && <UnreadDot className="mb-2.5 ml-1" />}
               </NavLink>
             ))}
           </nav>
