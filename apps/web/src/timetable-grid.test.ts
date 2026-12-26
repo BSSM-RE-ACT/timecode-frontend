@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   changedBlocks,
+  changeSentence,
   countHours,
   findLunch,
   nowLessons,
@@ -11,12 +12,13 @@ import {
   visibleDays,
   weekSummary,
 } from './timetable-grid'
+import { shortSubject } from './subject-names'
 
 const named = (name: string) => ({ name })
 const original = { subject: named('영어'), teachers: [named('박○진')], room: named('1-2교실') }
 const cell = (period: number, subject: string, extra = {}) => ({
   period_number: period,
-  group: named('1학년 2반'),
+  group: { id: 2, name: '1학년 2반' },
   subject: named(subject),
   teachers: [named('김○지')],
   room: named('1-2교실'),
@@ -66,7 +68,7 @@ it('과목이 같아도 교사나 원래 수업이 다르면 묶지 않는다', 
 })
 
 it('같은 교시의 합반 수업은 한 칸에 넣고 한 시간으로 센다', () => {
-  const days = read(cell(1, '체육'), cell(1, '체육', { group: named('1학년 3반') }))
+  const days = read(cell(1, '체육'), cell(1, '체육', { group: { id: 3, name: '1학년 3반' } }))
   const blocks = toBlocks(days[0]?.lessons ?? [], null)
   expect(blocks).toHaveLength(1)
   expect(blocks[0]?.lessons.map(({ group }) => group)).toEqual(['1-2', '1-3'])
@@ -87,6 +89,20 @@ it('무엇이 바뀌었는지 과목, 교사, 교실 순으로 찾는다', () =>
   expect(change('영어', { status: 'cancelled' })).toEqual({ from: '영어', to: '휴강', about: '' })
   expect(change('영어', { status: 'event' })).toEqual({ from: '영어', to: '행사', about: '' })
   expect(lessons(cell(1, '국어'))[0]?.change).toBeNull()
+})
+
+it('바뀐 내용을 원래 수업과 함께 문장으로 알려 준다', () => {
+  const sentence = (subject: string, extra = {}) =>
+    changeSentence(lessons(cell(1, subject, { ...changed, ...extra }))[0]!)
+  const before = '원래는 영어(박○진) 시간이었어요.'
+  expect(sentence('국어')).toBe(`김○지 선생님 수업으로 바뀌었어요. ${before}`)
+  expect(sentence('영어')).toBe('김○지 선생님이 대신 수업해요. 원래는 박○진 선생님 수업이었어요.')
+  expect(sentence('영어', { teachers: original.teachers, room: named('컴퓨터실') })).toBe(
+    '교실이 바뀌었어요. 컴퓨터실에서 수업해요. 원래 교실: 1-2교실',
+  )
+  expect(sentence('영어', { status: 'cancelled' })).toBe(`휴강이에요. ${before}`)
+  expect(sentence('국어', { original: null })).toBe('원래 없던 수업이 새로 생겼어요.')
+  expect(changeSentence(lessons(cell(1, '국어'))[0]!)).toBe('')
 })
 
 it('바뀐 수업은 묶은 칸으로 세고, 휴강은 수업 시간에서 뺀다', () => {
@@ -145,4 +161,11 @@ it('지금 수업과 다음 수업을 찾는다', () => {
 it('학급 이름을 짧게 줄인다', () => {
   expect(shortGroup('2학년 1반')).toBe('2-1')
   expect(shortGroup('밴드부')).toBe('밴드부')
+})
+
+it('좁은 칸에는 과목 줄임말을 쓰고, 정해 둔 줄임말이 없으면 그대로 쓴다', () => {
+  expect(shortSubject('인공지능')).toBe('AI')
+  expect(shortSubject('진로와 독서')).toBe('진로')
+  expect(shortSubject('자율·자치활동')).toBe('자율')
+  expect(shortSubject('수학')).toBe('수학')
 })

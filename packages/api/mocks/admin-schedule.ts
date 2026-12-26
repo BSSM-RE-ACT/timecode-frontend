@@ -7,7 +7,8 @@ import type {
   LockCreate,
   PeriodSetRead,
 } from '../src/admin-schedule'
-import { addDays, MockError, ScheduleDb } from './admin-schedule-db'
+import { isMockTeacherLoggedIn } from './auth'
+import { addDays, mondayOf, MockError, ScheduleDb } from './admin-schedule-db'
 
 /** 관리자 시간표 편집 목. 규칙과 상태는 admin-schedule-db.ts */
 
@@ -79,9 +80,46 @@ export const adminScheduleHandlers = [
       db().changes.filter(
         (c) =>
           (!q.get('date_from') || c.date >= q.get('date_from')!) &&
-          (!q.get('date_to') || c.date <= q.get('date_to')!),
+          (!q.get('date_to') || c.date <= q.get('date_to')!) &&
+          (!q.get('since') || Date.parse(c.updated_at) >= Date.parse(q.get('since')!)),
       ),
     ),
+  ),
+  // 기본 시간표와 달라진 칸 (백엔드 app/api/routes/compare.py). 메모는 로그인했을 때만 준다
+  http.get(
+    '/api/timetable/compare',
+    route(({ q }) => {
+      const from = q.get('date_from') ?? today()
+      const to = q.get('date_to') ?? addDays(from, 6)
+      const groupId = Number(q.get('group_id'))
+      const teacherId = Number(q.get('teacher_id'))
+      const diffs = []
+      for (let week = mondayOf(from); week <= to; week = addDays(week, 7))
+        for (const { date, cells } of db().board(week).days)
+          for (const cell of date < from || date > to ? [] : cells) {
+            const { subject_id, teacher_ids, room_id, base: before } = cell
+            const hasLesson = cell.status === 'normal' || cell.status === 'changed'
+            const after = hasLesson ? { subject_id, teacher_ids, room_id } : null
+            const teachers = [...(before?.teacher_ids ?? []), ...(after?.teacher_ids ?? [])]
+            if (
+              !cell.change_ids.length ||
+              (groupId && cell.group_id !== groupId) ||
+              (teacherId && !teachers.includes(teacherId))
+            )
+              continue
+            diffs.push({
+              date,
+              period_number: cell.period_number,
+              group_id: cell.group_id,
+              status: cell.status,
+              before,
+              after,
+              change_ids: cell.change_ids,
+              memo: isMockTeacherLoggedIn() ? cell.memo : null,
+            })
+          }
+      return diffs
+    }),
   ),
   http.post(
     '/api/changes',

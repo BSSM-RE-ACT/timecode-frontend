@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
-import { WeeklyQueryStatus } from './WeeklyQueryStatus'
 import { Button } from '@timecode/ui'
+import { StateMessage } from './StateMessage'
+import { TimetableStatus } from './WeeklyQueryStatus'
 import { formatClass, type StudentClass } from '../student-preferences'
-import { fetchClassGroups, retryWeeklyRequest } from '../timetable-targets'
+import { useClassGroup } from '../use-timetable'
+import type { UnreadChanges } from '../use-unread-changes'
 import { useWeek } from '../use-week'
 import { monthWeekLabel } from '../weekly-date'
 import { WeeklyTimetable } from './WeeklyTimetable'
@@ -10,26 +11,12 @@ import { WeeklyTimetable } from './WeeklyTimetable'
 type Props = {
   selectedClass: StudentClass
   onOpenSettings: () => void
+  unread: UnreadChanges
 }
 
-export function WeeklyClassPage({ selectedClass, onOpenSettings }: Props) {
+export function WeeklyClassPage({ selectedClass, onOpenSettings, unread }: Props) {
   const { week } = useWeek()
-  const { grade, classNumber } = selectedClass
-  const classCode = `${grade}-${classNumber}`
-  const {
-    data: groups,
-    isPending,
-    isError,
-    error,
-    refetch,
-  } = useQuery({
-    retry: retryWeeklyRequest,
-    queryKey: ['timetable-targets', 'groups'],
-    queryFn: ({ signal }) => fetchClassGroups(signal),
-  })
-  const group = groups?.find(
-    ({ code, grade: groupGrade }) => code === classCode && groupGrade === grade,
-  )
+  const { group, isPending, isError, error, refetch } = useClassGroup(selectedClass)
 
   return (
     <WeeklyTimetable
@@ -43,26 +30,17 @@ export function WeeklyClassPage({ selectedClass, onOpenSettings }: Props) {
       label={formatClass(selectedClass)}
       target="groups"
       targetId={group?.id ?? null}
+      unread={unread}
     >
-      <div className="mt-4 max-w-lg rounded-lg border border-line bg-subtle px-4 py-3">
-        {isPending || isError ? (
-          <WeeklyQueryStatus label="학급 목록" error={error} onRetry={() => void refetch()} />
-        ) : (
-          <>
-            <p className="text-sm text-fg-secondary" role="status">
-              선택한 반이 학급 목록에 없어요.
-            </p>
-            <Button
-              type="button"
-              variant="secondary"
-              className="mt-3 min-h-11 md:min-h-10"
-              onClick={onOpenSettings}
-            >
-              반 바꾸기
-            </Button>
-          </>
-        )}
-      </div>
+      {isPending || isError ? (
+        <TimetableStatus error={error} onRetry={() => void refetch()} />
+      ) : (
+        <StateMessage className="mt-4" title="선택한 반이 학급 목록에 없어요">
+          <Button variant="secondary" className="min-h-11 md:min-h-10" onClick={onOpenSettings}>
+            반 바꾸기
+          </Button>
+        </StateMessage>
+      )}
     </WeeklyTimetable>
   )
 }

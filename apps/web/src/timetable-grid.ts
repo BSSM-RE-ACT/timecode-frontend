@@ -1,14 +1,15 @@
 import type { TimetableTarget } from './timetable-targets'
 
-export type GridLesson = {
+type LessonText = { subject: string; teacher: string; room: string }
+export type GridLesson = LessonText & {
   period: number
+  groupId: number
   group: string
-  subject: string
-  teacher: string
-  room: string
   status: 'normal' | 'changed' | 'cancelled' | 'event'
   /** 바뀐 수업이면 무엇이 무엇으로 바뀌었는지. about은 바뀌지 않은 과목 이름 */
   change: { from: string; to: string; about: string } | null
+  /** 바뀌기 전 수업. 바뀌지 않았거나 원래 없던 수업이면 null */
+  original: LessonText | null
 }
 export type GridDay = { date: string; lessons: GridLesson[] }
 
@@ -21,13 +22,19 @@ type Named = { name: string } | null
 type ApiLesson = { subject: Named; teachers: { name: string }[]; room: Named }
 type ApiCell = ApiLesson & {
   period_number: number
-  group: { name: string }
+  group: { id: number; name: string }
   status: GridLesson['status']
   changed: boolean
   original: ApiLesson | null
 }
 
 const teacherNames = ({ teachers }: ApiLesson) => teachers.map(({ name }) => name).join(', ')
+
+const lessonText = (lesson: ApiLesson): LessonText => ({
+  subject: lesson.subject?.name ?? '',
+  teacher: teacherNames(lesson),
+  room: lesson.room?.name ?? '',
+})
 
 /** '1학년 2반' → '1-2' */
 export function shortGroup(name: string) {
@@ -73,12 +80,13 @@ export function readGridDays(data: { days: { date: string; cells: ApiCell[] }[] 
       lessons: cells
         .map((cell) => ({
           period: cell.period_number,
+          groupId: cell.group.id,
           group: shortGroup(cell.group.name),
-          subject: cell.status === 'event' ? '행사' : (cell.subject?.name ?? ''),
-          teacher: teacherNames(cell),
-          room: cell.room?.name ?? '',
+          ...lessonText(cell),
+          ...(cell.status === 'event' && { subject: '행사' }),
           status: cell.status,
           change: readChange(cell),
+          original: cell.original && lessonText(cell.original),
         }))
         .sort((a, b) => a.period - b.period),
     }))
@@ -166,6 +174,39 @@ export function weekSummary(
     ? `빈 칸 = 사용 가능 · 주 ${hours}시간 사용`
     : `주 ${hours}시간 · ${changedText}`
 }
+
+/** 바뀐 수업을 풀어 쓴 문장. 조사가 틀리지 않도록 이름 뒤에는 정해진 말만 붙인다 */
+export function changeSentence({ change, original, status, subject, teacher, room }: GridLesson) {
+  if (!change) return ''
+  const before =
+    original?.subject &&
+    `원래는 ${original.subject}${original.teacher && `(${original.teacher})`} 시간이었어요.`
+  const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' ')
+
+  if (status === 'cancelled') return join('휴강이에요.', before)
+  if (status === 'event') return join('행사로 바뀌었어요.', before)
+  if (!original) return '원래 없던 수업이 새로 생겼어요.'
+  if (original.subject !== subject)
+    return join(
+      teacher ? `${teacher} 선생님 수업으로 바뀌었어요.` : '다른 수업으로 바뀌었어요.',
+      before,
+    )
+  if (original.teacher !== teacher)
+    return join(
+      teacher ? `${teacher} 선생님이 대신 수업해요.` : '선생님이 아직 정해지지 않았어요.',
+      original.teacher && `원래는 ${original.teacher} 선생님 수업이었어요.`,
+    )
+  if (original.room !== room)
+    return join(
+      room ? `교실이 바뀌었어요. ${room}에서 수업해요.` : '교실이 아직 정해지지 않았어요.',
+      original.room && `원래 교실: ${original.room}`,
+    )
+  return '수업 정보가 바뀌었어요.'
+}
+
+/** 여러 수업이 든 칸의 이름을 한 줄로 */
+export const joinNames = (block: Block, key: 'subject' | 'teacher' | 'room' | 'group') =>
+  [...new Set(block.lessons.map((lesson) => lesson[key]))].filter(Boolean).join(', ')
 
 const TIME = /^\d{2}:\d{2}/
 
