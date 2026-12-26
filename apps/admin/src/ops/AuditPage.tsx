@@ -11,6 +11,9 @@ import { UserOptions } from './UsersPage'
 const ENTITIES: Record<string, string> = {
   change: '변경',
   base_slot: '기본 시간표',
+  slot_lock: '칸 고정',
+  holiday: '휴일',
+  day_schedule: '날짜별 교시표',
   terms: '학기',
   period_sets: '교시표',
   periods: '교시',
@@ -23,6 +26,7 @@ const ENTITIES: Record<string, string> = {
   users: '권한',
   api_tokens: 'API 토큰',
   system_settings: '점검 모드',
+  backup_runs: '백업',
 }
 const ACTIONS: Record<string, string> = {
   create: '등록',
@@ -32,6 +36,7 @@ const ACTIONS: Record<string, string> = {
   issue: '발급',
   revoke: '폐기',
   maintenance: '변경',
+  request: '실행',
 }
 
 export function AuditPage() {

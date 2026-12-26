@@ -3,8 +3,7 @@ import { request } from '../http'
 import type { PeriodTime } from './validate'
 
 /**
- * 기준 데이터 API (명세 6장 `/admin/{자원}`). 백엔드에 아직 없어서 목(packages/api/mocks/master.ts)과
- * 아래 타입이 요청하는 응답 모양이다. 수정은 조회한 version을 그대로 보내고, 다르면 409.
+ * 기준 데이터 API (명세 6장 `/admin/{자원}`, 백엔드 app/schemas/master.py). 수정은 조회한 version을 그대로 보내고, 다르면 409.
  */
 type Versioned = { version: number }
 export type Term = Versioned & { id: number; code: string; start_date: string; end_date: string }

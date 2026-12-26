@@ -1,9 +1,5 @@
 /**
- * 관리자 시간표 편집 API 타입.
- *
- * 백엔드 main 에 있는 것: board, changes, free, warnings (app/schemas/*.py 와 같은 모양)
- * 아직 없는 것(명세 6장 경로로 목만 있음): logs, import 목록·revert, undo/redo, locks(TCB-16),
- * holidays, period-sets, day-schedules
+ * 관리자 시간표 편집 API 타입. 백엔드 app/schemas/*.py 와 같은 모양이다.
  */
 
 export type ChangeScope = 'all' | 'group' | 'teacher'
@@ -26,6 +22,8 @@ export type BoardCell = LessonRead & {
   locked: boolean
   change_ids: number[]
   memo: string | null
+  /** 칸의 내용이 바뀌면 달라진다. 교체를 저장할 때 그대로 보낸다 */
+  version: string
 }
 
 export type BoardDay = { date: string; day_off: boolean; cells: BoardCell[] }
@@ -74,6 +72,26 @@ export type ChangeRead = Required<ChangeCreate> & {
 
 export type CellRef = { date: string; period_number: number; group_id: number }
 export type CellSwap = { source: CellRef; target: CellRef; memo?: string | null }
+
+/** 칸이 아예 없는 자리의 version */
+export const EMPTY_CELL = 'empty'
+export type VersionedCellRef = CellRef & { version: string }
+export type SwapStep = { source: VersionedCellRef; target: VersionedCellRef }
+/** 차례로 적용하고 마지막 결과만 검사한다. 하나라도 안 되면 전부 저장하지 않는다 */
+export type SwapBatch = { swaps: SwapStep[]; memo?: string | null }
+export type SwapTarget = VersionedCellRef & {
+  /** move는 빈 칸으로 옮기는 것 */
+  kind: 'swap' | 'move'
+  ok: boolean
+  reason: string | null
+}
+export type SwapCandidates = {
+  source: VersionedCellRef
+  /** 그 주 같은 학급의 모든 칸. 휴일과 그날 교시표에 없는 교시는 빠진다 */
+  targets: SwapTarget[]
+  /** 다른 칸을 거치는 2단계 교체. steps를 그대로 저장하면 된다 */
+  chains: { steps: SwapStep[] }[]
+}
 
 export type IssueCode =
   'teacher_double' | 'room_double' | 'group_double' | 'slot_locked' | 'no_effect' | 'swap_unpaired'

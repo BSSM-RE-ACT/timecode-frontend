@@ -1,5 +1,5 @@
 import type { IssueRead } from '@timecode/api'
-import { notReadyText, sessionFetch } from '../session'
+import { sessionFetch } from '../session'
 
 export class ApiError extends Error {
   constructor(
@@ -24,8 +24,7 @@ export async function request<T>(method: string, url: string, body?: unknown): P
     const error = await res.json().catch(() => null)
     // FastAPI 입력 검증 오류(422)의 detail 은 문자열이 아니라 목록이다
     const detail = typeof error?.detail === 'string' ? error.detail : '요청을 처리하지 못했어요.'
-    const message = notReadyText(res.status, detail) ?? detail
-    throw new ApiError(res.status, message, error?.conflicts ?? [])
+    throw new ApiError(res.status, detail, error?.conflicts ?? [])
   }
   return res.status === 204 ? (undefined as T) : res.json()
 }

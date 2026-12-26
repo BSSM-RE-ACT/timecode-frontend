@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { findCell, indexBoard } from './board'
-import { applySwap, checkSwap, checkWeek, findCandidates, toChanges } from './swap'
+import { findCell, indexBoard, refKey } from './board'
+import {
+  applySwap,
+  checkSwap,
+  checkWeek,
+  findCandidates,
+  mergeChecks,
+  toChanges,
+  toStep,
+} from './swap'
 import type { BoardRead, BoardCell, CellRef } from '@timecode/api'
 
 const MON = '2026-11-16'
@@ -25,6 +33,7 @@ function cell(
     locked: false,
     change_ids: [],
     memo: null,
+    version: 'b1.1',
     ...extra,
   }
 }
@@ -121,7 +130,7 @@ describe('checkSwap', () => {
 describe('findCandidates', () => {
   it('같은 날 → 맞교체 → 날짜·교시 순으로 정렬한다', () => {
     const b = make([cell(1, 1, 1, 1), cell(6, 1, 2, 2)], [cell(3, 1, 2, 2)])
-    const list = findCandidates(b, indexBoard(b), at(MON, 1))
+    const list = findCandidates(b, at(MON, 1), checkWeek(b, indexBoard(b), at(MON, 1)))
     expect(list.slice(0, 3).map((c) => [c.target.date, c.target.period_number, c.kind])).toEqual([
       [MON, 6, 'swap'],
       [MON, 2, 'move'],
@@ -129,6 +138,37 @@ describe('findCandidates', () => {
     ])
     expect(list.find((c) => !c.sameDay)).toMatchObject({ target: at(TUE, 3), kind: 'swap' })
     expect(list.some((c) => c.target.date === OFF)).toBe(false)
+  })
+
+  it('서버의 답이 오면 화면에서 계산한 결과보다 먼저 본다', () => {
+    const b = make([cell(1, 1, 1, 1)])
+    const source = at(MON, 1)
+    const target = (n: number, ok: boolean) => ({
+      ...at(MON, n),
+      version: 'empty',
+      kind: 'move' as const,
+      ok,
+      reason: ok ? null : '출장',
+    })
+    const local = checkWeek(b, indexBoard(b), source)
+    expect(mergeChecks(local, undefined)).toBe(local)
+    const checks = mergeChecks(local, {
+      source: { ...source, version: 'b1.1' },
+      targets: [target(2, true), target(3, false)],
+      chains: [],
+    })
+    expect(findCandidates(b, source, checks).map((c) => c.target)).toEqual([at(MON, 2)])
+    const of = (n: number) => checks.get(refKey(at(MON, n)))
+    expect(of(3)).toEqual({ ok: false, reason: '출장' })
+    expect(of(7)).toEqual({ ok: false, reason: '그날 교시표에 없는 교시예요' })
+  })
+
+  it('저장할 때 화면에서 본 칸의 version을 보낸다', () => {
+    const b = make([cell(1, 1, 1, 1)])
+    expect(toStep(b, at(MON, 1), at(MON, 2))).toEqual({
+      source: { ...at(MON, 1), version: 'b1.1' },
+      target: { ...at(MON, 2), version: 'empty' },
+    })
   })
 
   it('checkWeek는 자기 칸을 뺀 모든 칸의 결과를 준다', () => {
