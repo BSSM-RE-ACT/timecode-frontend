@@ -1,17 +1,20 @@
 import { findCell, findDay, hasLesson, refKey, sameRef, type BoardIndex } from './board'
 import {
   blockOf,
+  EMPTY_CELL,
   type BoardRead,
   type BoardCell,
   type CellRef,
   type ChangeCreate,
   type LessonRead,
+  type SwapCandidates,
+  type SwapStep,
 } from '@timecode/api'
 import { PERIODS, slotLabel } from './week'
 
 /**
- * 교체 가능 여부를 board 데이터만으로 계산한다 (백엔드 services/swap.py·conflict.py 와 같은 규칙).
- * 빈 칸 고정·교사 출장처럼 board에 없는 정보는 저장 전 /changes/validate 와 저장 API가 막는다.
+ * 교체 가능 여부를 board 데이터만으로 계산한다. 끌기 시작할 때 바로 보여 주려는 것이고,
+ * 서버의 답(/changes/swap-candidates)이 오면 mergeChecks로 바꾼다. 교사 출장·빈 칸 고정은 서버만 안다.
  * 같은 학급 안에서만 바꾼다. 다른 반 수업과 바꾸면 두 반의 과목 시수가 달라지기 때문이다.
  */
 export type SwapCheck = { ok: true; kind: 'swap' | 'move' } | { ok: false; reason: string }
@@ -99,9 +102,39 @@ export function checkWeek(
   return result
 }
 
+/** 화면에서 계산한 결과를 서버의 답으로 바꾼다 */
+export function mergeChecks(
+  local: Map<string, SwapCheck>,
+  server: SwapCandidates | undefined,
+): Map<string, SwapCheck> {
+  if (!server) return local
+  const answers = new Map(server.targets.map((t) => [refKey(t), t]))
+  return new Map(
+    [...local].map(([key, check]) => {
+      const t = answers.get(key)
+      if (!t) return [key, check.ok ? no('그날 교시표에 없는 교시예요') : check]
+      return [key, t.ok ? { ok: true, kind: t.kind } : no(t.reason ?? '바꿀 수 없는 칸이에요')]
+    }),
+  )
+}
+
+/** 저장할 때 보낼 값. 화면을 연 뒤 칸이 바뀌었으면 서버가 거절한다. */
+export function toStep(board: BoardRead, source: CellRef, target: CellRef): SwapStep {
+  const versioned = ({ date, period_number, group_id }: CellRef) => ({
+    date,
+    period_number,
+    group_id,
+    version: findCell(board, { date, period_number, group_id })?.version ?? EMPTY_CELL,
+  })
+  return { source: versioned(source), target: versioned(target) }
+}
+
 /** 바꿀 수 있는 칸 목록. 같은 날 먼저, 맞교체가 빈 칸 이동보다 먼저, 그다음 날짜·교시 순 */
-export function findCandidates(board: BoardRead, ix: BoardIndex, source: CellRef): Candidate[] {
-  const checks = checkWeek(board, ix, source)
+export function findCandidates(
+  board: BoardRead,
+  source: CellRef,
+  checks: Map<string, SwapCheck>,
+): Candidate[] {
   const list: Candidate[] = []
   for (const day of board.days)
     for (const period_number of PERIODS) {
@@ -131,6 +164,7 @@ export function applySwap(board: BoardRead, source: CellRef, target: CellRef): B
       locked: false,
       change_ids: [],
       memo: null,
+      version: EMPTY_CELL,
     }
     if (!lesson) return { ...cell, status: 'cancelled' }
     const { subject_id, teacher_ids, room_id } = lesson

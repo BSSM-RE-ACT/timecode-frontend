@@ -6,6 +6,7 @@ import type {
   HolidayRead,
   LockCreate,
   PeriodSetRead,
+  SwapBatch,
 } from '../src/admin-schedule'
 import { addDays, MockError, ScheduleDb } from './admin-schedule-db'
 
@@ -99,6 +100,20 @@ export const adminScheduleHandlers = [
     '/api/changes/swap',
     route(async ({ body }) => db().swap((await body()) as CellSwap), 201),
   ),
+  http.get(
+    '/api/changes/swap-candidates',
+    route(({ q }) =>
+      db().swapCandidates({
+        date: q.get('date')!,
+        period_number: Number(q.get('period_number')),
+        group_id: Number(q.get('group_id')),
+      }),
+    ),
+  ),
+  http.post(
+    '/api/changes/swap-batch',
+    route(async ({ body }) => db().swapBatch((await body()) as SwapBatch), 201),
+  ),
   http.post(
     '/api/changes/validate',
     route(async ({ body }) =>
@@ -116,7 +131,7 @@ export const adminScheduleHandlers = [
     route(({ id }) => db().remove('change', Number(id))),
   ),
 
-  // 아래는 백엔드에 아직 없는 API (명세 6장 경로)
+  // 이력·되돌리기·고정·휴일·교시표
   http.get(
     '/api/admin/logs',
     route(({ q }) => {

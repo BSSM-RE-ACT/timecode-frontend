@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { notReadyText, sessionFetch } from './session'
+import { sessionFetch } from './session'
 
 const REFRESH = '/api/admin/auth/refresh'
 
@@ -43,10 +43,4 @@ describe('sessionFetch', () => {
     server(503)
     expect((await sessionFetch('/api/a')).status).toBe(503)
   })
-})
-
-it('없는 주소와 없는 데이터를 구분한다', () => {
-  expect(notReadyText(404, 'Not Found')).toBe('아직 준비 중인 기능이에요.')
-  expect(notReadyText(405, 'Method Not Allowed')).toBe('아직 준비 중인 기능이에요.')
-  expect(notReadyText(404, '토큰이 없습니다.')).toBeNull()
 })

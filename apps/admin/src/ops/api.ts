@@ -20,7 +20,7 @@ import type {
   OpsSubscriptionSummary,
   OpsUser,
 } from '@timecode/api'
-import { notReadyText, sessionFetch } from '../session'
+import { sessionFetch } from '../session'
 import { todayKst } from './format'
 
 type Params = Record<string, string | number | undefined>
@@ -46,8 +46,7 @@ async function request<T>(
 /** 서버가 준 문구가 있으면 그대로, 없으면 상태 코드에 맞는 문구 */
 async function errorMessage(res: Response) {
   const body = await res.json().catch(() => null)
-  if (typeof body?.detail === 'string')
-    return notReadyText(res.status, body.detail) ?? (body.detail as string)
+  if (typeof body?.detail === 'string') return body.detail as string
   if (res.status === 401) return '로그인이 끝났어요. 다시 로그인해 주세요.'
   if (res.status === 403) return '최고 관리자만 할 수 있어요.'
   return `요청을 처리하지 못했어요. (${res.status})`

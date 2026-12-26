@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { AlertBanner, Button } from '@timecode/ui'
 import { ApiError } from '../schedule/http'
 import { errorText } from './api'
-import { findCell, hasLesson } from './board'
-import type { BoardRead, CellRef } from '@timecode/api'
+import { findCell, hasLesson, type BoardIndex } from './board'
+import { applySwap } from './swap'
+import type { BoardRead, CellRef, SwapStep } from '@timecode/api'
 import type { SwapDraft } from './useSwapDraft'
 import { slotLabel } from './week'
 
@@ -15,13 +16,28 @@ type Props = {
   onSave: (memo: string | null) => void
 }
 
+/** 단계마다 앞 단계를 적용한 시간표를 기준으로 적는다 */
+function describeSteps(board: BoardRead, index: BoardIndex, steps: SwapStep[]) {
+  const lines: { line: string; moves: boolean }[] = []
+  steps.reduce((now, step) => {
+    const text = (ref: CellRef) => {
+      const cell = findCell(now, ref)
+      return `${slotLabel(ref.date, ref.period_number)} ${hasLesson(cell) ? index.lessonText(cell) : '빈 칸'}`
+    }
+    const moves = !hasLesson(findCell(now, step.target))
+    lines.push({ line: `${text(step.source)} ${moves ? '→' : '↔'} ${text(step.target)}`, moves })
+    return applySwap(now, step.source, step.target)
+  }, board)
+  return lines
+}
+
 /** 고른 칸 안내 → 교체 미리보기 요약·검증 → 저장 */
 export function SwapPanel({ board, draft, saving, saveError, onSave }: Props) {
   const [memo, setMemo] = useState('')
-  const { index, source, target, problem, validation } = draft
+  const { index, source, target, steps, problem, validation } = draft
   if (!index) return null
 
-  if (problem || !source || !target) {
+  if (problem || !source || !target || !steps) {
     const label = (ref: CellRef) => slotLabel(ref.date, ref.period_number)
     const code = source && index.groupCode(source.group_id)
     // 끄는 도중에 시간표가 밀리지 않도록, 고르기 전에도 같은 높이로 자리를 잡아 둔다
@@ -46,11 +62,8 @@ export function SwapPanel({ board, draft, saving, saveError, onSave }: Props) {
     )
   }
 
-  const b = findCell(board, target)
-  const line = (ref: CellRef) => {
-    const cell = findCell(board, ref)
-    return `${slotLabel(ref.date, ref.period_number)} ${hasLesson(cell) ? index.lessonText(cell) : '빈 칸'}`
-  }
+  const chained = steps.length > 1
+  const lines = describeSteps(board, index, steps)
   const result = validation.data
   const failed = result && !result.ok
   // 409로 저장이 막힌 이유가 검증 결과보다 정확하다
@@ -72,14 +85,21 @@ export function SwapPanel({ board, draft, saving, saveError, onSave }: Props) {
       aria-label="교체 미리보기"
       className="flex flex-col gap-3 rounded-md border border-line-strong bg-canvas p-4"
     >
-      <p className="text-sm leading-[1.5] text-fg">
-        <strong className="font-bold">
-          {index.groupCode(source.group_id)} {hasLesson(b) ? '교체' : '이동'} 미리보기
+      <div className="text-sm leading-[1.5] text-fg">
+        <strong className="mr-2 font-bold">
+          {index.groupCode(source.group_id)}{' '}
+          {chained ? '2단계 교체' : lines[0]!.moves ? '이동' : '교체'} 미리보기
         </strong>
-        <span className="ml-2">
-          {line(source)} {hasLesson(b) ? '↔' : '→'} {line(target)}
-        </span>
-      </p>
+        {chained ? (
+          <ol className="mt-1 list-inside list-decimal">
+            {lines.map(({ line }) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ol>
+        ) : (
+          lines[0]!.line
+        )}
+      </div>
       <AlertBanner
         tone={tone}
         label={tone === 'error' ? '오류' : tone === 'changed' ? '경고' : '검증'}
