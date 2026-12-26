@@ -29,6 +29,7 @@
   --color-changed-fg: #9a5b00;
   /* status — 취소·오류 */
   --color-cancel-fg: #b42318;
+  --color-cancel-bg: #fdecea;
   /* status — 정상·성공 */
   --color-success-fg: #1e7a45;
 

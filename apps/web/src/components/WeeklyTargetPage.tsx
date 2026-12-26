@@ -10,9 +10,7 @@ import {
   type PickerTarget,
   type TargetOption,
 } from '../timetable-targets'
-import { useWeek } from '../use-week'
 import { WeeklyTabs } from './StudentNavigation'
-import { WeekNavigation } from './WeekNavigation'
 import { WeeklyTimetable } from './WeeklyTimetable'
 
 function groupOptions(options: TargetOption[], search: string) {
@@ -36,7 +34,6 @@ function groupOptions(options: TargetOption[], search: string) {
 export function WeeklyTargetPage({ target }: { target: PickerTarget }) {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [search, setSearch] = useState('')
-  const { week, currentWeek, setWeek } = useWeek()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const pickerDrag = useRef<{ pointerId: number; startY: number } | null>(null)
   const {
@@ -98,45 +95,42 @@ export function WeeklyTargetPage({ target }: { target: PickerTarget }) {
   }
 
   return (
-    <section className="mt-4 md:mt-0">
-      <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-4">
-        <h1 className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 text-xl font-bold tracking-[-0.01em] md:justify-start md:text-2xl">
-          <span className={selected ? 'md:sr-only' : undefined}>{labels.name} 시간표</span>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-label={selected ? `${selected.name}, ${labels.name} 변경` : undefined}
-            onClick={() => dialogRef.current?.showModal()}
-            className={cn(
-              'flex min-h-11 min-w-0 cursor-pointer flex-wrap items-center gap-x-1 rounded-md px-2 text-left hover:bg-subtle active:bg-line',
-              selected ? 'text-sm font-medium md:text-2xl md:font-bold' : 'text-sm font-medium',
-            )}
-          >
-            <span className="wrap-anywhere">{selected?.name ?? `${labels.name} 선택`}</span>
-            {selected?.subtitle && (
-              <span className="hidden wrap-anywhere text-fg-muted md:inline">
-                {selected.subtitle}
-              </span>
-            )}
-            <span
-              aria-hidden="true"
-              className="mx-1.5 size-2 shrink-0 -translate-y-0.5 rotate-45 border-r-2 border-b-2 text-fg-secondary"
-            />
-          </button>
-        </h1>
-        <WeekNavigation week={week} currentWeek={currentWeek} onChange={setWeek} />
-      </div>
-
-      {selected ? (
-        <WeeklyTimetable
-          label={target === 'teachers' ? offlineTeacherLabel(selected.name) : selected.name}
-          target={target}
-          targetId={selected.id}
-          week={week}
-        />
-      ) : (
+    <>
+      <WeeklyTimetable
+        title={
+          <h1 className="flex min-w-0 flex-wrap items-center gap-x-2 text-xl font-bold tracking-[-0.01em] md:text-2xl">
+            <span className={selected ? 'sr-only' : undefined}>{labels.name} 시간표</span>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={selected ? `${selected.name}, ${labels.name} 변경` : undefined}
+              onClick={() => dialogRef.current?.showModal()}
+              className={cn(
+                'flex min-h-11 min-w-0 cursor-pointer flex-wrap items-center gap-x-1.5 rounded-md text-left hover:bg-subtle active:bg-line',
+                selected ? 'font-bold' : 'px-2 text-sm font-medium',
+              )}
+            >
+              <span className="wrap-anywhere">{selected?.name ?? `${labels.name} 선택`}</span>
+              {selected?.subtitle && (
+                <span className="wrap-anywhere text-fg-muted">{selected.subtitle}</span>
+              )}
+              <span
+                aria-hidden="true"
+                className="mx-1.5 size-2 shrink-0 -translate-y-0.5 rotate-45 border-r-2 border-b-2 text-fg-secondary"
+              />
+            </button>
+          </h1>
+        }
+        label={
+          selected && target === 'teachers'
+            ? offlineTeacherLabel(selected.name)
+            : (selected?.name ?? '')
+        }
+        target={target}
+        targetId={selected?.id ?? null}
+      >
         <p className="mt-3 text-sm text-fg-secondary">{labels.instruction}</p>
-      )}
+      </WeeklyTimetable>
 
       <dialog
         ref={dialogRef}
@@ -254,6 +248,6 @@ export function WeeklyTargetPage({ target }: { target: PickerTarget }) {
           </div>
         </div>
       </dialog>
-    </section>
+    </>
   )
 }
