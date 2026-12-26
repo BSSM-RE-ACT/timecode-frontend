@@ -1,4 +1,4 @@
-import type { BoardCell } from '@timecode/api'
+import { blockOf, periodName, type BoardCell } from '@timecode/api'
 import { cn } from '@timecode/ui'
 import type { Names } from '../../schedule/names'
 
@@ -6,7 +6,7 @@ type Props = {
   title: string
   cells: BoardCell[]
   names: Names
-  periods: number[]
+  periods: readonly number[]
   /** 교사 단위로 볼 때 학급 이름을 같이 적는다 */
   showGroup?: boolean
   /** 칸 고정 토글. 없으면 버튼을 숨긴다 */
@@ -34,7 +34,7 @@ export function PreviewStrip({
             return (
               <div key={n} className="flex min-w-0 flex-1 basis-0 flex-col gap-1 pt-2">
                 <div className="flex items-center justify-between pr-2 text-[11px] leading-[1.3] text-fg-muted">
-                  <span className="font-mono">{n}교시</span>
+                  <span className={blockOf(n) ? undefined : 'font-mono'}>{periodName(n)}</span>
                   {cell && onToggleLock && (
                     <button
                       type="button"
@@ -80,7 +80,7 @@ function Cell({ cell, names, showGroup }: { cell: BoardCell; names: Names; showG
           ? teachers(base.teacher_ids)
           : base.room_id !== cell.room_id && names.room(base.room_id)
   const detail = [
-    showGroup && names.group(cell.group_id),
+    showGroup && !blockOf(cell.period_number) && names.group(cell.group_id),
     !off && teachers(cell.teacher_ids),
     !off && base?.room_id !== cell.room_id && names.room(cell.room_id),
   ]

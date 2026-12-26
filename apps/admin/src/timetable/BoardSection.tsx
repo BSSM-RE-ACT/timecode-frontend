@@ -12,7 +12,7 @@ import {
 import { whyNotMovable, type SwapCheck } from './swap'
 import type { BoardDay, CellRef } from '@timecode/api'
 import { dayName, today } from '../schedule/dates'
-import { PERIODS, slotLabel } from './week'
+import { shortPeriod, slotLabel } from './week'
 
 export type SectionRow = { id: number; label: string }
 
@@ -22,6 +22,7 @@ type Props = {
   rows: SectionRow[]
   cells: Map<number, Map<string, PlacedCell[]>>
   days: BoardDay[]
+  periods: readonly number[]
   index: BoardIndex
   source: CellRef | null
   target: CellRef | null
@@ -105,7 +106,10 @@ export function BoardSection(p: Props) {
       ) : (
         <div className="max-h-[272px] overflow-auto border-y border-line">
           <table
-            className="w-full min-w-[1140px] table-fixed border-separate border-spacing-0 text-fg"
+            className={cn(
+              'w-full table-fixed border-separate border-spacing-0 text-fg',
+              p.periods.length > 7 ? 'min-w-[1440px]' : 'min-w-[1140px]',
+            )}
             onClick={onClick}
             onDragStart={onDragStart}
             onDragOver={(e) => e.preventDefault()}
@@ -120,7 +124,7 @@ export function BoardSection(p: Props) {
                   <span className="sr-only">{p.title}</span>
                 </th>
                 {p.days.flatMap((d) =>
-                  PERIODS.map((n) => (
+                  p.periods.map((n) => (
                     <th
                       key={slotKey(d.date, n)}
                       scope="col"
@@ -131,7 +135,7 @@ export function BoardSection(p: Props) {
                         n === 1 && (d.date === now ? 'text-brand-500' : 'text-fg'),
                       )}
                     >
-                      {n === 1 ? `${dayName(d.date)} 1` : n}
+                      {n === 1 ? `${dayName(d.date)} 1` : shortPeriod(n)}
                     </th>
                   )),
                 )}
@@ -144,6 +148,7 @@ export function BoardSection(p: Props) {
                   row={row}
                   cells={cells.get(row.id)}
                   days={p.days}
+                  periods={p.periods}
                   index={p.index}
                   source={source}
                   target={target}
@@ -158,12 +163,21 @@ export function BoardSection(p: Props) {
   )
 }
 
-type RowProps = Pick<Props, 'days' | 'index' | 'source' | 'target' | 'checks'> & {
+type RowProps = Pick<Props, 'days' | 'periods' | 'index' | 'source' | 'target' | 'checks'> & {
   row: SectionRow
   cells: Map<string, PlacedCell[]> | undefined
 }
 
-const Row = memo(function Row({ row, cells, days, index, source, target, checks }: RowProps) {
+const Row = memo(function Row({
+  row,
+  cells,
+  days,
+  periods,
+  index,
+  source,
+  target,
+  checks,
+}: RowProps) {
   const inRow = (ref: CellRef) =>
     !!cells?.get(slotKey(ref.date, ref.period_number))?.some((c) => c.group_id === ref.group_id)
   const ownRow = !!source && inRow(source)
@@ -177,7 +191,7 @@ const Row = memo(function Row({ row, cells, days, index, source, target, checks 
         {row.label}
       </th>
       {days.flatMap((d) =>
-        PERIODS.map((n) => {
+        periods.map((n) => {
           const key = slotKey(d.date, n)
           const list = cells?.get(key) ?? []
           const cell = list[0]

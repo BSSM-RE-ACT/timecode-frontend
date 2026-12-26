@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import type { BoardCell, BoardRead } from '../src/admin-schedule'
+import { blockOf } from '../src/afterschool'
 import type { HoursRead } from '../src/hours'
 import { addDays } from './admin-schedule-db'
 import { mockBoard } from './admin-schedule'
@@ -14,7 +15,8 @@ const mondayOf = (date: string) =>
  */
 export function hoursOf(board: BoardRead, from: string, to: string): HoursRead {
   const count = () => new Map<number, Set<string>>()
-  const [base, actual, substituted, covered, cancelled] = [
+  const [base, actual, substituted, covered, cancelled, afterschool] = [
+    count(),
     count(),
     count(),
     count(),
@@ -28,6 +30,10 @@ export function hoursOf(board: BoardRead, from: string, to: string): HoursRead {
         ids.forEach((id) =>
           map.set(id, (map.get(id) ?? new Set()).add(`${day.date}|${c.period_number}`)),
         )
+      if (blockOf(c.period_number)) {
+        if (hasLesson(c)) add(afterschool, c.teacher_ids)
+        continue
+      }
       const old = c.base?.teacher_ids ?? []
       add(base, old)
       if (!hasLesson(c)) {
@@ -59,6 +65,7 @@ export function hoursOf(board: BoardRead, from: string, to: string): HoursRead {
       substituted: size(substituted, id),
       covered: size(covered, id),
       cancelled: size(cancelled, id),
+      afterschool: size(afterschool, id),
     })),
   }
 }

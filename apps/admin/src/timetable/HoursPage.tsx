@@ -9,7 +9,7 @@ import { hasLesson } from './board'
 import { hoursCsv, summarizeHours, type HoursRow } from './hours'
 import { LoadError, Skeleton } from './States'
 import { TipLayer } from './TipLayer'
-import type { BoardRead, HoursRead } from '@timecode/api'
+import { blockOf, type BoardRead, type HoursRead } from '@timecode/api'
 import { useWeek } from './useWeek'
 import { WeekNav } from './WeekNav'
 
@@ -110,6 +110,7 @@ function Charts({ days, subjects }: { days: HoursRead[]; subjects: Map<number, s
                   <th className="w-14 py-2 text-right font-normal">정규</th>
                   <th className="w-14 py-2 text-right font-normal">보강</th>
                   <th className="w-14 py-2 text-right font-normal">합계</th>
+                  <th className="w-16 py-2 text-right font-normal">방과후</th>
                   <th className="w-20" aria-label="보강 후보" />
                 </tr>
               </thead>
@@ -135,8 +136,11 @@ function Charts({ days, subjects }: { days: HoursRead[]; subjects: Map<number, s
                     <td className="text-right font-mono text-[13px] font-medium text-fg">
                       {t.total}
                     </td>
+                    <td className="text-right font-mono text-[13px] text-fg-secondary">
+                      {t.afterschool}
+                    </td>
                     <td className="text-right text-[13px] font-medium text-brand-500">
-                      {t.total < average && '보강 후보'}
+                      {!t.onlyAfterschool && t.total < average && '보강 후보'}
                     </td>
                   </tr>
                 ))}
@@ -146,7 +150,7 @@ function Charts({ days, subjects }: { days: HoursRead[]; subjects: Map<number, s
         )}
         <p className="text-xs text-fg-muted">
           세로선 = 교사 평균 <span className="font-mono">{average.toFixed(1)}</span>. 평균보다 적은
-          교사에게 ‘보강 후보’ 표시.
+          교사에게 ‘보강 후보’ 표시. 방과후 시수는 합계와 평균에 넣지 않아요.
         </p>
       </section>
     </div>
@@ -205,7 +209,7 @@ function useTeacherSubjects(board: BoardRead | undefined) {
     const counts = new Map<number, Map<number, number>>()
     for (const day of board?.days ?? [])
       for (const c of day.cells) {
-        if (!hasLesson(c) || c.subject_id === null) continue
+        if (!hasLesson(c) || c.subject_id === null || blockOf(c.period_number)) continue
         for (const id of c.teacher_ids) {
           const m = counts.get(id) ?? new Map<number, number>()
           m.set(c.subject_id, (m.get(c.subject_id) ?? 0) + 1)

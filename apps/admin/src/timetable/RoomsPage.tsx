@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { blockOf, periodName } from '@timecode/api'
 import { cn } from '@timecode/ui'
 import { TABS } from '../layout/nav'
 import { Page } from '../layout/Page'
@@ -9,7 +10,7 @@ import { cellTip, indexBoard, slotKey } from './board'
 import { Select } from './Select'
 import { LoadError, Skeleton } from './States'
 import { TipLayer } from './TipLayer'
-import { PERIODS, slotLabel } from './week'
+import { BLOCK_PERIODS, columnsOf, PERIODS, shortPeriod, slotLabel } from './week'
 import { useWeek } from './useWeek'
 import { WeekNav } from './WeekNav'
 
@@ -27,6 +28,7 @@ export function RoomsPage() {
 
   const board = query.data
   const index = useMemo(() => (board ? indexBoard(board) : null), [board])
+  const periods = board ? columnsOf(board) : PERIODS
   const rooms = board?.rooms.filter((r) => r.is_special) ?? []
 
   return (
@@ -60,9 +62,9 @@ export function RoomsPage() {
               value={period}
               onChange={(e) => setPeriod(Number(e.target.value))}
             >
-              {PERIODS.map((n) => (
+              {[...PERIODS, ...BLOCK_PERIODS].map((n) => (
                 <option key={n} value={n}>
-                  {n}교시
+                  {periodName(n)}
                 </option>
               ))}
             </Select>
@@ -75,7 +77,12 @@ export function RoomsPage() {
             </p>
           ) : (
             <div className="overflow-x-auto border-t border-line">
-              <table className="w-full min-w-[1140px] table-fixed border-separate border-spacing-0">
+              <table
+                className={cn(
+                  'w-full table-fixed border-separate border-spacing-0',
+                  periods.length > 7 ? 'min-w-[1440px]' : 'min-w-[1140px]',
+                )}
+              >
                 <colgroup>
                   <col className="w-[100px]" />
                 </colgroup>
@@ -85,7 +92,7 @@ export function RoomsPage() {
                       <span className="sr-only">특별실</span>
                     </th>
                     {board.days.flatMap((d) =>
-                      PERIODS.map((n) => (
+                      periods.map((n) => (
                         <th
                           key={slotKey(d.date, n)}
                           scope="col"
@@ -96,7 +103,7 @@ export function RoomsPage() {
                             d.date === date && n === period && 'font-medium text-brand-500',
                           )}
                         >
-                          {n === 1 ? `${dayName(d.date)} 1` : n}
+                          {n === 1 ? `${dayName(d.date)} 1` : shortPeriod(n)}
                         </th>
                       )),
                     )}
@@ -119,7 +126,7 @@ export function RoomsPage() {
                           </p>
                         </th>
                         {board.days.flatMap((d) =>
-                          PERIODS.map((n) => {
+                          periods.map((n) => {
                             const list = cells?.get(slotKey(d.date, n)) ?? []
                             const slot = slotLabel(d.date, n)
                             const changed = list.some((c) => c.status === 'changed')
@@ -138,7 +145,15 @@ export function RoomsPage() {
                                   d.date === date && n === period && 'bg-brand-50',
                                 )}
                               >
-                                {list[0] && index.groupCode(list[0].group_id)}
+                                {list[0] && (
+                                  <span
+                                    className={cn(
+                                      blockOf(n) && 'line-clamp-2 leading-[1.15] break-all',
+                                    )}
+                                  >
+                                    {index.groupCode(list[0].group_id)}
+                                  </span>
+                                )}
                                 {list.length > 1 && (
                                   <span className="text-fg-muted">+{list.length - 1}</span>
                                 )}
