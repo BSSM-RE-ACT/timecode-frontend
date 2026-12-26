@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw'
+import { AFTERSCHOOL_PERIODS } from './afterschool'
 import { isMockTeacherLoggedIn } from './auth'
 import sample from './data/sample-timetable.json'
 
@@ -73,12 +74,24 @@ function timetable(target: Target, id: string, url: URL) {
   return HttpResponse.json(body)
 }
 
+/** 한 주를 날짜별로, 그룹 id마다 칸들 */
+export function shiftedDays(week: string | null) {
+  const groups = Object.entries(timetables.groups)
+  return Array.from({ length: 7 }, (_, i) => ({
+    date: addDays(week ?? SAMPLE_WEEK, i),
+    groups: Object.fromEntries(groups.map(([id, days]) => [id, days[i]?.cells ?? []])) as Record<
+      number,
+      TimetableCell[]
+    >,
+  }))
+}
+
 export const timetableHandlers = [
   http.get('/api/groups', () => HttpResponse.json(sample.groups)),
   http.get('/api/teachers', () => HttpResponse.json(sample.teachers)),
   http.get('/api/rooms', () => HttpResponse.json(sample.rooms)),
   http.get('/api/subjects', () => HttpResponse.json(sample.subjects)),
-  http.get('/api/periods', () => HttpResponse.json(sample.periods)),
+  http.get('/api/periods', () => HttpResponse.json([...sample.periods, ...AFTERSCHOOL_PERIODS])),
 
   // 목 로그인 계정은 샘플 시간표의 첫 번째 선생님 수업에 연결한다.
   http.get('/api/timetable/me', ({ request }) =>

@@ -4,10 +4,12 @@ import {
   countHours,
   findLunch,
   nowLessons,
+  periodLabel,
   readGridDays,
   readPeriods,
   shortGroup,
   toBlocks,
+  toSlots,
   visibleDays,
   weekSummary,
 } from './timetable-grid'
@@ -145,4 +147,27 @@ it('지금 수업과 다음 수업을 찾는다', () => {
 it('학급 이름을 짧게 줄인다', () => {
   expect(shortGroup('2학년 1반')).toBe('2-1')
   expect(shortGroup('밴드부')).toBe('밴드부')
+})
+
+it('방과후 두 교시는 이어지는 강좌가 같아도 묶음마다 한 칸이다', () => {
+  const day = lessons(
+    cell(7, '국어'),
+    cell(8, '로봇 제작'),
+    cell(9, '로봇 제작'),
+    cell(10, '로봇 제작'),
+    cell(11, '로봇 제작'),
+  )
+  for (const blocks of [toBlocks(day, 4), toSlots(day)]) {
+    expect(blocks.map(periodLabel)).toEqual(['7교시', '방과후1', '방과후2'])
+    expect(blocks.at(-1)?.lessons).toHaveLength(1)
+  }
+  expect(countHours([{ date: '2026-11-17', lessons: day }])).toBe(5)
+})
+
+it('방과후 앞의 쉬는 시간은 점심시간이 아니다', () => {
+  const evening = readPeriods([
+    { number: 7, start_time: '15:30', end_time: '16:20' },
+    { number: 8, start_time: '17:00', end_time: '17:50' },
+  ])
+  expect(findLunch(evening)).toBeNull()
 })

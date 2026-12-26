@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { opsHandlers } from './ops'
+import { afterschoolHandlers } from './afterschool'
 import { adminScheduleHandlers } from './admin-schedule'
 import { askHandlers } from './ask'
 import { authHandlers } from './auth'
@@ -84,6 +85,9 @@ export const handlers = [
 
   // 시간표·선택 목록 (가상 샘플, mocks/timetable.ts)
   ...timetableHandlers,
+
+  // 방과후 강좌 (mocks/afterschool.ts)
+  ...afterschoolHandlers,
 
   // 말로 시간표 물어보기 (mocks/ask.ts)
   ...askHandlers,

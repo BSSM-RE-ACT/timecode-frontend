@@ -26,7 +26,11 @@ import { WeeklyGrid } from './WeeklyGrid'
 import { WeeklyQueryStatus } from './WeeklyQueryStatus'
 import { WeekNavigation } from './WeekNavigation'
 
-async function fetchJson(path: string, params: Record<string, string>, signal: AbortSignal) {
+async function fetchJson(
+  path: string,
+  params: Record<string, string> | string[][],
+  signal: AbortSignal,
+) {
   const response = await fetch(`${path}?${new URLSearchParams(params)}`, { signal })
   if (!response.ok) throw new WeeklyRequestError(response.status)
   return response.json()
@@ -35,10 +39,17 @@ async function fetchJson(path: string, params: Record<string, string>, signal: A
 async function fetchTimetable(
   target: TimetableTarget,
   targetId: number,
+  courseIds: number[],
   week: string,
   signal: AbortSignal,
 ) {
-  const data = await fetchJson(`/api/timetable/${target}/${targetId}`, { week }, signal)
+  const data = courseIds.length
+    ? await fetchJson(
+        '/api/timetable/custom',
+        [...[targetId, ...courseIds].map((id) => ['groups', String(id)]), ['week', week]],
+        signal,
+      )
+    : await fetchJson(`/api/timetable/${target}/${targetId}`, { week }, signal)
   // 기기에 저장하는 값(lessonDays)에는 교사 이름이 없고, 화면에만 쓰는 값(gridDays)에는 있다
   return { lessonDays: readLessonDays(data, week), gridDays: readGridDays(data) }
 }
@@ -51,9 +62,23 @@ type Props = {
   targetId: number | null
   /** 조회할 대상이 아직 없을 때 표 대신 보여 줄 내용 */
   children: ReactNode
+  /** 함께 볼 방과후 강좌. 아직 확인 중이면 null */
+  courseIds?: number[] | null
+  /** 표 바로 아래 */
+  footer?: ReactNode
 }
 
-export function WeeklyTimetable({ title, label, target, targetId, children }: Props) {
+const NO_COURSES: number[] = []
+
+export function WeeklyTimetable({
+  title,
+  label,
+  target,
+  targetId,
+  children,
+  courseIds = NO_COURSES,
+  footer,
+}: Props) {
   const { week, currentWeek, setWeek } = useWeek()
   const now = useNow()
   const isThisWeek = week === currentWeek
@@ -61,9 +86,9 @@ export function WeeklyTimetable({ title, label, target, targetId, children }: Pr
 
   const { data, dataUpdatedAt, isPending, isError, error, refetch } = useQuery({
     retry: retryWeeklyRequest,
-    queryKey: ['weekly-timetable', target, targetId, week],
-    queryFn: ({ signal }) => fetchTimetable(target, targetId!, week, signal),
-    enabled: targetId !== null,
+    queryKey: ['weekly-timetable', target, targetId, week, courseIds],
+    queryFn: ({ signal }) => fetchTimetable(target, targetId!, courseIds!, week, signal),
+    enabled: targetId !== null && courseIds !== null,
   })
   // 단축 수업 날에는 교시 시각이 다르다. 이번 주에는 오늘의 시각을 보여 준다.
   const periodDate = isThisWeek ? now.date : week
@@ -145,6 +170,7 @@ export function WeeklyTimetable({ title, label, target, targetId, children }: Pr
             </div>
           )
         )}
+        {days && footer}
       </div>
 
       {days && !isEmpty && (

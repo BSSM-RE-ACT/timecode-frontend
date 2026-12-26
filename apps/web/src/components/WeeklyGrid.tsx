@@ -1,3 +1,4 @@
+import { AFTERSCHOOL_BLOCKS, BLOCK_NUMBERS, blockOf } from '@timecode/api'
 import { cn } from '@timecode/ui'
 import {
   currentPeriod,
@@ -36,8 +37,11 @@ function LessonText({
   const cancelled = status === 'cancelled'
   const subject = lesson.subject || '과목 미등록'
   const title = cancelled ? '휴강' : isGroup ? subject : lesson.group
+  // 방과후 강좌는 교실로 찾아가야 해서 교실을 먼저 보여 준다
   const detail = isGroup
-    ? [lesson.teacher]
+    ? blockOf(lesson.period)
+      ? [lesson.room, lesson.teacher]
+      : [lesson.teacher]
     : [subject, target === 'teachers' ? lesson.room : lesson.teacher]
 
   return (
@@ -91,7 +95,8 @@ function BlockCell({
   isNow: boolean
 }) {
   const isGroup = target === 'groups'
-  const hours = block.end - block.start + 1
+  // 방과후 묶음은 표에서 한 줄이다
+  const hours = blockOf(block.start) ? 1 : block.end - block.start + 1
   const cancelled = block.lessons.every(({ status }) => status === 'cancelled')
   const changed = !cancelled && block.lessons.some(({ change }) => change)
   const framed = cancelled || changed || isNow
@@ -155,8 +160,11 @@ export function WeeklyGrid({ caption, target, days, periods, lunch, now }: Props
     // 선생님·교실 표는 빈 시간을 찾기 쉽도록 교시마다 칸을 나눈다
     blocks: isGroup ? toBlocks(lessons, lunch?.after ?? null) : toSlots(lessons),
   }))
-  const lastPeriod = Math.max(7, ...columns.flatMap(({ blocks }) => blocks.map(({ end }) => end)))
-  const rows = Array.from({ length: lastPeriod }, (_, index) => index + 1)
+  const hasAfterschool = days.some(({ lessons }) => lessons.some(({ period }) => blockOf(period)))
+  const rows = [
+    ...Array.from({ length: 7 }, (_, index) => index + 1),
+    ...(hasAfterschool ? BLOCK_NUMBERS.map((block) => AFTERSCHOOL_BLOCKS[block][0]) : []),
+  ]
   const nowPeriod = currentPeriod(periods, now.time)?.number
 
   return (
@@ -225,6 +233,7 @@ export function WeeklyGrid({ caption, target, days, periods, lunch, now }: Props
       <tbody>
         {rows.map((period) => {
           const time = periods.find(({ number }) => number === period)
+          const afterschool = blockOf(period)
           return [
             <tr key={period}>
               <th
@@ -232,10 +241,19 @@ export function WeeklyGrid({ caption, target, days, periods, lunch, now }: Props
                 className="h-[60px] border-b border-line p-0 pt-2 align-top font-mono font-normal md:h-[70px] md:pt-3"
               >
                 <span className="block pl-1 text-[11px] leading-[1.3] text-fg-muted md:pl-0 md:text-[13px] md:font-medium md:text-fg">
-                  {period}
-                  <span className={isGroup ? 'sr-only' : 'sr-only font-sans md:not-sr-only'}>
-                    교시
-                  </span>
+                  {afterschool ? (
+                    <span className="-ml-1 block font-sans text-[10px] md:ml-0 md:text-[13px]">
+                      방과
+                      <wbr />후{afterschool}
+                    </span>
+                  ) : (
+                    <>
+                      {period}
+                      <span className={isGroup ? 'sr-only' : 'sr-only font-sans md:not-sr-only'}>
+                        교시
+                      </span>
+                    </>
+                  )}
                 </span>
                 {time && (
                   <span className="mt-0.5 hidden text-[11px] leading-[1.3] text-fg-muted md:block">

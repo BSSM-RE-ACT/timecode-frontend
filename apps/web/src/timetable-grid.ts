@@ -1,3 +1,4 @@
+import { AFTERSCHOOL_BLOCKS, BLOCK_NUMBERS, blockOf, periodName } from '@timecode/api'
 import type { TimetableTarget } from './timetable-targets'
 
 export type GridLesson = {
@@ -99,7 +100,7 @@ const sameLesson = (a: GridLesson, b: GridLesson) =>
 /** 이어지는 같은 수업을 한 칸으로 묶는다. 점심시간을 사이에 둔 수업은 묶지 않는다 */
 export function toBlocks(lessons: GridLesson[], lunchAfter: number | null): Block[] {
   const blocks: Block[] = []
-  for (const block of toSlots(lessons)) {
+  for (const block of toPeriodSlots(lessons)) {
     const last = blocks.at(-1)
     const [lesson] = block.lessons
     const [previous] = last?.lessons ?? []
@@ -116,13 +117,19 @@ export function toBlocks(lessons: GridLesson[], lunchAfter: number | null): Bloc
       last.end = block.end
     else blocks.push(block)
   }
-  return blocks
+  return [...blocks, ...toAfterschoolBlocks(lessons)]
 }
 
-/** 교시마다 한 칸. 같은 교시에 수업이 여럿이면(합반) 한 칸에 함께 넣는다 */
+/** 교시마다 한 칸. 방과후는 묶음마다 한 칸 */
 export function toSlots(lessons: GridLesson[]): Block[] {
+  return [...toPeriodSlots(lessons), ...toAfterschoolBlocks(lessons)]
+}
+
+/** 같은 교시에 수업이 여럿이면(합반) 한 칸에 함께 넣는다 */
+function toPeriodSlots(lessons: GridLesson[]): Block[] {
   const slots = new Map<number, Block>()
   for (const lesson of lessons) {
+    if (blockOf(lesson.period)) continue
     const slot = slots.get(lesson.period)
     if (slot) slot.lessons.push(lesson)
     else slots.set(lesson.period, { start: lesson.period, end: lesson.period, lessons: [lesson] })
@@ -130,8 +137,18 @@ export function toSlots(lessons: GridLesson[]): Block[] {
   return [...slots.values()]
 }
 
+/** 방과후1(8·9교시), 방과후2(10·11교시)는 두 교시가 한 묶음이다 */
+function toAfterschoolBlocks(lessons: GridLesson[]): Block[] {
+  return BLOCK_NUMBERS.flatMap((block) => {
+    const [start, end] = AFTERSCHOOL_BLOCKS[block]
+    const held = lessons.filter(({ period }) => blockOf(period) === block)
+    const unique = held.filter((a, i) => held.findIndex((b) => sameLesson(a, b)) === i)
+    return unique.length ? [{ start, end, lessons: unique }] : []
+  })
+}
+
 export function periodLabel({ start, end }: Block) {
-  return start === end ? `${start}교시` : `${start}–${end}교시`
+  return start === end || blockOf(start) ? periodName(start) : `${start}–${end}교시`
 }
 
 export type ChangedBlock = Block & { date: string }
@@ -148,7 +165,9 @@ export function changedBlocks(days: GridDay[], lunchAfter: number | null): Chang
 export function countHours(days: GridDay[]) {
   return days.reduce(
     (sum, { lessons }) =>
-      sum + toSlots(lessons.filter(({ status }) => status !== 'cancelled')).length,
+      sum +
+      new Set(lessons.filter(({ status }) => status !== 'cancelled').map(({ period }) => period))
+        .size,
     0,
   )
 }
@@ -194,7 +213,7 @@ const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.sl
 export function findLunch(periods: Period[]) {
   for (const [index, period] of periods.entries()) {
     const next = periods[index + 1]
-    if (next && minutes(next.start) - minutes(period.end) >= 30)
+    if (next && !blockOf(next.number) && minutes(next.start) - minutes(period.end) >= 30)
       return { after: period.number, start: period.end, end: next.start }
   }
   return null
