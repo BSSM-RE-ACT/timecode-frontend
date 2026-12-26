@@ -16,7 +16,7 @@ import { TipLayer } from './TipLayer'
 import { useSaveSwap } from './useSaveSwap'
 import { useSwapDraft, type SwapDraft } from './useSwapDraft'
 import { useWeek } from './useWeek'
-import { PERIODS, slotLabel } from './week'
+import { classesOf, PERIODS, slotLabel } from './week'
 import { WeekNav } from './WeekNav'
 
 /** 교체 도우미: 칸을 고르면 바꿀 수 있는 시간을 찾아 준다 (TCF-32) */
@@ -26,7 +26,7 @@ export function SwapHelperPage() {
   const [saved, setSaved] = useState<SheetTarget[] | null>(null)
   const query = useBoard(week)
   const board = query.data
-  const groupId = picked ?? board?.groups[0]?.id
+  const groupId = picked ?? (board && classesOf(board)[0]?.id)
   const draft = useSwapDraft(board)
   const save = useSaveSwap(draft, (result) => setSaved(result && changedTargets(result.changes)))
 
@@ -79,7 +79,7 @@ export function SwapHelperPage() {
                 setPicked(Number(e.target.value))
               }}
             >
-              {board.groups.map((g) => (
+              {classesOf(board).map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
                 </option>

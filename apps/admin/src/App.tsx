@@ -10,6 +10,7 @@ import { NotificationsPage } from './ops/NotificationsPage'
 import { StatusPage } from './ops/StatusPage'
 import { TokensPage } from './ops/TokensPage'
 import { UsersPage } from './ops/UsersPage'
+import { AfterschoolPage } from './master/AfterschoolPage'
 import { PeriodsPage } from './master/PeriodsPage'
 import {
   GroupsPage,
@@ -67,6 +68,7 @@ export function App() {
           <Route path="roster" element={<RosterPage />} />
           <Route path="rooms" element={<RoomDataPage />} />
           <Route path="groups" element={<GroupsPage />} />
+          <Route path="afterschool" element={<AfterschoolPage />} />
           <Route path="subjects" element={<SubjectsPage />} />
           <Route path="periods" element={<PeriodsPage />} />
           <Route path="terms" element={<TermsPage />} />

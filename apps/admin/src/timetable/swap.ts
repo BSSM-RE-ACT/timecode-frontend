@@ -1,5 +1,12 @@
 import { findCell, findDay, hasLesson, refKey, sameRef, type BoardIndex } from './board'
-import type { BoardRead, BoardCell, CellRef, ChangeCreate, LessonRead } from '@timecode/api'
+import {
+  blockOf,
+  type BoardRead,
+  type BoardCell,
+  type CellRef,
+  type ChangeCreate,
+  type LessonRead,
+} from '@timecode/api'
 import { PERIODS, slotLabel } from './week'
 
 /**
@@ -15,6 +22,7 @@ const no = (reason: string): SwapCheck => ({ ok: false, reason })
 export function whyNotMovable(cell: BoardCell | undefined): string | null {
   if (cell?.status === 'event') return '행사가 있는 칸이에요'
   if (!hasLesson(cell)) return '옮길 수업이 없어요'
+  if (blockOf(cell.period_number)) return '방과후 강좌는 변경 등록의 방과후에서 바꿔 주세요'
   if (cell.locked) return '고정된 칸이에요'
   if (cell.subject_id === null || cell.teacher_ids.length !== 1)
     return '교사가 한 명인 수업만 바꿀 수 있어요'
@@ -52,6 +60,7 @@ export function checkSwap(
 ): SwapCheck {
   if (sameRef(source, target)) return no('같은 칸이에요')
   if (source.group_id !== target.group_id) return no('같은 학급 안에서만 바꿀 수 있어요')
+  if (blockOf(target.period_number)) return no('정규 수업은 방과후 시간으로 옮길 수 없어요')
   const a = findCell(board, source)
   const blocked = whyNotMovable(a)
   if (!a || blocked) return no(blocked ?? '옮길 수업이 없어요')

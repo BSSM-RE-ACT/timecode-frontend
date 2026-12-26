@@ -14,6 +14,7 @@ import { addDays, MockError, ScheduleDb } from './admin-schedule-db'
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
 let current: ScheduleDb | undefined
 const db = () => (current ??= new ScheduleDb(today()))
+export const mockDb = db
 
 /** 지금까지 등록한 변경이 반영된 한 주 데이터. 다른 목(시수 등)이 같은 상태를 쓸 때 */
 export const mockBoard = (week: string | null = null) => db().board(week)
@@ -25,7 +26,7 @@ export const mockFreeTeachers = (date: string, period: number) =>
 type Context = { request: Request; params: Record<string, string | readonly string[] | undefined> }
 
 /** 결과를 JSON 으로, MockError 는 백엔드 에러 모양으로 바꾼다. 결과가 없으면 204 */
-function route(
+export function route(
   run: (c: { q: URLSearchParams; id: string; body: () => Promise<unknown> }) => unknown,
   status = 200,
 ) {

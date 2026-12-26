@@ -1,4 +1,11 @@
-import type { ChangeRead, ImportBatchRead, LockRead, LogRead } from '@timecode/api'
+import {
+  blockOf,
+  periodName,
+  type ChangeRead,
+  type ImportBatchRead,
+  type LockRead,
+  type LogRead,
+} from '@timecode/api'
 import { periodLabel, shortDate } from '../../schedule/dates'
 import type { Names } from '../../schedule/names'
 
@@ -34,7 +41,7 @@ const pairOf = (log: LogRead) =>
     : undefined
 
 function changeText(c: ChangeRead, names: Names) {
-  const when = `${shortDate(c.date)} ${periodLabel(c.period_number ? [c.period_number] : [])}`
+  const when = `${shortDate(c.date)} ${c.period_number ? periodName(c.period_number) : periodLabel([])}`
   const what = {
     swap: `${names.subject(c.subject_id)} 교체`,
     room: `교실 변경 → ${names.room(c.room_id)}`,
@@ -60,7 +67,8 @@ function describe(logs: LogRead[], names: Names): Pick<HistoryRow, 'target' | 't
     const all = logs.map((l) => (l.after ?? l.before) as ChangeRead)
     const [c, other] = [...all].sort((a, b) => a.id - b.id) as [ChangeRead, ChangeRead?]
     const memo = c.memo ? ` (${c.memo})` : ''
-    if (other)
+    // 방과후는 두 교시에 같은 변경이 묶여 있어 한 건으로 적는다
+    if (other && !(c.period_number && blockOf(c.period_number)))
       return {
         target: [...new Set([changeTarget(c, names), changeTarget(other, names)])].join(', '),
         text: `${shortDate(c.date)} ${c.period_number}교시 ↔ ${

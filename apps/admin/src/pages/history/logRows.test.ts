@@ -50,6 +50,13 @@ describe('historyRows', () => {
     ])
   })
 
+  it('방과후 변경은 두 교시를 한 건으로 적는다', () => {
+    const pair = { type: 'cancel', swap_pair_id: 'p' }
+    const [a, b] = [log({ ...pair, period_number: 8 }), log({ ...pair, period_number: 9 })]
+    const rows = historyRows([b, a], [], names)
+    expect(rows.map((r) => [r.text, r.tag.label])).toEqual([['11.18 수 방과후1 휴강', '휴강']])
+  })
+
   it('보강·종일 휴강·칸 고정 해제 문구', () => {
     const texts = historyRows(
       [

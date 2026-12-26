@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { BoardCell, BoardRead } from '@timecode/api'
-import { parseTargets, printUrl, sheetCells } from './sheet'
+import { parseTargets, printUrl, sheetCells, sheetPeriods } from './sheet'
 
 const D = '2026-11-16'
 const cell = (
@@ -71,4 +71,10 @@ it('인쇄 주소를 만들고 다시 읽는다. 잘못된 값은 버린다', ()
   expect(url).toBe(`/timetable/print?week=${D}&groups=2&teachers=3,5`)
   expect(parseTargets(new URLSearchParams(url.split('?')[1]))).toEqual(targets)
   expect(parseTargets(new URLSearchParams('groups=1,1,x,-2,'))).toEqual([{ kind: 'group', id: 1 }])
+})
+
+it('방과후 수업이 있을 때만 방과후1·2 줄이 붙는다', () => {
+  const b = board([cell(1, 1, 1), cell(8, 101, 5), cell(9, 101, 5)])
+  expect(sheetPeriods(sheetCells(b, { kind: 'group', id: 1 }))).toHaveLength(7)
+  expect(sheetPeriods(sheetCells(b, { kind: 'teacher', id: 5 })).slice(7)).toEqual([8, 10])
 })
