@@ -5,6 +5,8 @@ import { formatClass, type StudentClass } from '../student-preferences'
 import { fetchClassGroups, retryWeeklyRequest } from '../timetable-targets'
 import { useWeek } from '../use-week'
 import { monthWeekLabel } from '../weekly-date'
+import { useAfterschool } from '../use-afterschool'
+import { AfterschoolPicker } from './AfterschoolPicker'
 import { WeeklyTimetable } from './WeeklyTimetable'
 
 type Props = {
@@ -31,6 +33,8 @@ export function WeeklyClassPage({ selectedClass, onOpenSettings }: Props) {
     ({ code, grade: groupGrade }) => code === classCode && groupGrade === grade,
   )
 
+  const afterschool = useAfterschool(week)
+
   return (
     <WeeklyTimetable
       title={
@@ -43,6 +47,8 @@ export function WeeklyClassPage({ selectedClass, onOpenSettings }: Props) {
       label={formatClass(selectedClass)}
       target="groups"
       targetId={group?.id ?? null}
+      courseIds={afterschool.courseIds}
+      footer={<AfterschoolPicker {...afterschool} grade={grade} />}
     >
       <div className="mt-4 max-w-lg rounded-lg border border-line bg-subtle px-4 py-3">
         {isPending || isError ? (
