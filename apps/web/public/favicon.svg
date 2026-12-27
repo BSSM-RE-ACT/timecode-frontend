@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><rect width="512" height="512" rx="102.4" fill="#1d2870"/><g transform="translate(51.20,164.95) scale(0.25793)"><g transform="translate(-28.5,676.5) scale(1,-1)" fill="#ffffff" stroke="#ffffff" stroke-width="35.0" stroke-linejoin="round">
+<path transform="translate(0.0,0)" d="M375 0Q289 0 248.0 39.5Q207 79 207 160V438H46V534H207V659H325V534H528V438H325V169Q325 96 396 96H528V0Z"/>
+<path transform="translate(600.0,0)" d="M311 -12Q235 -12 178.0 23.0Q121 58 89.0 120.5Q57 183 57 267Q57 351 89.0 413.5Q121 476 178.0 511.0Q235 546 311 546Q404 546 468.0 493.0Q532 440 546 348L427 341Q416 388 386.0 414.0Q356 440 312 440Q250 440 215.0 394.0Q180 348 180 267Q180 186 215.0 140.0Q250 94 312 94Q356 94 387.5 121.0Q419 148 430 200L549 193Q539 131 506.5 85.0Q474 39 423.5 13.5Q373 -12 311 -12Z"/>
+<line x1="903.0" y1="267.0" x2="903.0" y2="379.0" stroke-width="44.0" stroke-linecap="round"/>
+<line x1="903.0" y1="267.0" x2="972.3" y2="227.0" stroke-width="44.0" stroke-linecap="round"/>
+<rect x="1196.5" y="-17.5" width="420.0" height="130.0" rx="39.0" stroke="none"/>
+</g></g></svg>

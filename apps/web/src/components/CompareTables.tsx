@@ -1,3 +1,4 @@
+import { blockOf, periodName } from '@timecode/api'
 import { useState } from 'react'
 import { cn } from '@timecode/ui'
 import type { CompareDay, CompareSlot } from '../compare'
@@ -99,6 +100,19 @@ function FreeCell({ children }: { children: string }) {
   )
 }
 
+/** 좁은 칸의 교시. 방과후는 '방1', '방2' */
+function PeriodNumber({ period }: { period: number }) {
+  const block = blockOf(period)
+  return (
+    <>
+      <span aria-hidden="true" className="whitespace-nowrap">
+        {block ? `방${block}` : period}
+      </span>
+      <span className="sr-only">{periodName(period)}</span>
+    </>
+  )
+}
+
 /** 모바일: 하루씩 나란히 */
 export function CompareDayTable({
   day,
@@ -134,8 +148,7 @@ export function CompareDayTable({
         {day.slots.map(({ period, a, b, same, free }) => (
           <tr key={period} className="h-[52px]">
             <th scope="row" className="font-mono text-[13px] font-medium text-fg-secondary">
-              {period}
-              <span className="sr-only">교시</span>
+              <PeriodNumber period={period} />
             </th>
             {free ? (
               <td colSpan={2} className="h-[inherit] p-0">
@@ -204,8 +217,7 @@ export function CompareGroupTables({
                     scope="row"
                     className="text-left font-mono text-[13px] font-medium text-fg-muted"
                   >
-                    {index + 1}
-                    <span className="sr-only">교시</span>
+                    <PeriodNumber period={index + 1} />
                   </th>
                   {days.map(({ date, off, slots }) => {
                     const slot = slots[index]
@@ -294,7 +306,7 @@ export function CompareTeacherTable({
           return (
             <tr key={index} className="h-[58px]">
               <th scope="row" className="align-top text-[13px] leading-[1.4] font-medium">
-                {index + 1}교시
+                {periodName(index + 1)}
                 {period && (
                   <span className="block font-mono text-[11px] font-normal text-fg-muted">
                     {period.start}
