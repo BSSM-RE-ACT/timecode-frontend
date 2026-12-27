@@ -106,7 +106,7 @@ describe('checkSwap', () => {
         cell(1, 1, 1, 1),
         cell(2, 1, 2, 2, 1, { locked: true }),
         cell(3, 1, 2, 2, 1, { status: 'event' }),
-        cell(4, 1, 2, [2, 3]),
+        cell(4, 1, 2, []),
         cell(5, 2, 2, 2),
       ],
       [],
@@ -114,7 +114,7 @@ describe('checkSwap', () => {
     expect(reason(b, at(MON, 1), at(MON, 2))).toBe('고정된 칸이에요')
     expect(reason(b, at(MON, 2), at(MON, 1))).toBe('고정된 칸이에요')
     expect(reason(b, at(MON, 1), at(MON, 3))).toBe('행사가 있는 칸이에요')
-    expect(reason(b, at(MON, 1), at(MON, 4))).toBe('교사가 한 명인 수업만 바꿀 수 있어요')
+    expect(reason(b, at(MON, 1), at(MON, 4))).toBe('과목과 교사가 정해진 수업만 바꿀 수 있어요')
     expect(reason(b, at(MON, 1), at(OFF, 1))).toBe('수업이 없는 날이에요')
     expect(reason(b, at(MON, 1), at(MON, 5, 2))).toBe('같은 학급 안에서만 바꿀 수 있어요')
     expect(reason(b, at(MON, 1), at(MON, 1))).toBe('같은 칸이에요')
@@ -204,6 +204,22 @@ describe('applySwap', () => {
       status: 'changed',
       base: null,
     })
+  })
+})
+
+describe('두 교사가 함께 가르치는 수업', () => {
+  it('두 교사가 같이 옮겨 간다', () => {
+    const b = make([cell(1, 1, 1, 1), cell(2, 1, 2, [2, 3])])
+    expect(checkSwap(b, indexBoard(b), at(MON, 2), at(MON, 1))).toEqual({ ok: true, kind: 'swap' })
+    expect(toChanges(b, at(MON, 2), at(MON, 1), 'p')).toMatchObject([
+      { period_number: 2, new_teacher_id: 1, co_teacher_ids: [] },
+      { period_number: 1, new_teacher_id: 2, co_teacher_ids: [3] },
+    ])
+  })
+
+  it('한 명만 겹쳐도 막는다', () => {
+    const b = make([cell(1, 1, 1, 1), cell(2, 1, 2, [2, 3]), cell(1, 2, 2, 3)])
+    expect(checkSwap(b, indexBoard(b), at(MON, 2), at(MON, 1))).toMatchObject({ ok: false })
   })
 })
 

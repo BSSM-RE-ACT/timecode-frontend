@@ -27,17 +27,20 @@ export function whyNotMovable(cell: BoardCell | undefined): string | null {
   if (!hasLesson(cell)) return '옮길 수업이 없어요'
   if (blockOf(cell.period_number)) return '방과후 강좌는 변경 등록의 방과후에서 바꿔 주세요'
   if (cell.locked) return '고정된 칸이에요'
-  if (cell.subject_id === null || cell.teacher_ids.length !== 1)
-    return '교사가 한 명인 수업만 바꿀 수 있어요'
+  if (cell.subject_id === null || cell.teacher_ids.length === 0)
+    return '과목과 교사가 정해진 수업만 바꿀 수 있어요'
   return null
 }
+
+const sameTeachers = (a: LessonRead, b: LessonRead) =>
+  a.teacher_ids.length === b.teacher_ids.length &&
+  a.teacher_ids.every((id, i) => id === b.teacher_ids[i])
 
 const sameLesson = (a: LessonRead, b: LessonRead) =>
   a.subject_id === b.subject_id &&
   a.room_id !== null &&
   a.room_id === b.room_id &&
-  a.teacher_ids.length === b.teacher_ids.length &&
-  a.teacher_ids.every((id, i) => id === b.teacher_ids[i])
+  sameTeachers(a, b)
 
 /** lesson을 at 칸에 넣었을 때 다른 반 수업과 겹치는 교사·교실 */
 function clash(board: BoardRead, ix: BoardIndex, lesson: LessonRead, at: CellRef): string | null {
@@ -76,7 +79,7 @@ export function checkSwap(
   if (hasLesson(b)) {
     const reason = whyNotMovable(b)
     if (reason) return no(reason)
-    if (a.subject_id === b.subject_id && a.teacher_ids[0] === b.teacher_ids[0])
+    if (a.subject_id === b.subject_id && sameTeachers(a, b))
       return no('같은 수업이라 바꿔도 그대로예요')
   }
 
@@ -206,6 +209,7 @@ export function toChanges(
           type: 'swap',
           subject_id: lesson.subject_id,
           new_teacher_id: lesson.teacher_ids[0],
+          co_teacher_ids: lesson.teacher_ids.slice(1),
           room_id: lesson.room_id,
         }
       : { type: 'cancel' }),

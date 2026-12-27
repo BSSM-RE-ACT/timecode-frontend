@@ -65,6 +65,9 @@ export function changedTargets(changes: ChangeRead[]): SheetTarget[] {
   const unique = (ids: (number | null)[]) => [...new Set(ids.filter((id) => id !== null))]
   return [
     ...unique(changes.map((c) => c.group_id)).map((id) => ({ kind: 'group' as const, id })),
-    ...unique(changes.map((c) => c.new_teacher_id)).map((id) => ({ kind: 'teacher' as const, id })),
+    ...unique(changes.flatMap((c) => [c.new_teacher_id, ...c.co_teacher_ids])).map((id) => ({
+      kind: 'teacher' as const,
+      id,
+    })),
   ]
 }
