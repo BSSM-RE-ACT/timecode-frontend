@@ -15,7 +15,7 @@ export const NAV: NavGroup[] = [
     label: '시간표',
     items: [
       { to: '/timetable', label: '3단 보기' },
-      { to: '/changes', label: '변경 등록' },
+      { to: '/changes', label: '시간표 변경' },
       { to: '/assistant', label: 'AI 도우미' },
     ],
   },
@@ -42,6 +42,12 @@ export const TABS = {
     { to: '/timetable/swap', label: '교체 도우미' },
     { to: '/timetable/rooms', label: '특별실' },
     { to: '/timetable/hours', label: '시수 통계' },
+  ],
+  changes: [
+    { to: '/changes', label: '전체 시간표', end: true },
+    { to: '/changes/teacher', label: '교사별 결보강' },
+    { to: '/changes/afterschool', label: '방과후' },
+    { to: '/changes/days', label: '휴일·교시표' },
   ],
   assistant: [
     { to: '/assistant', label: '말로 변경 등록', end: true },

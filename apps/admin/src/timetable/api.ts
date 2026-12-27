@@ -47,23 +47,22 @@ export function useWeekHours(week: string) {
 }
 
 /** 바꿀 수 있는 칸과 2단계 연쇄 교체를 서버가 찾아 준다 */
-export function useCandidates(source: CellRef | null) {
-  return useQuery({
-    queryKey: ['admin', 'swap-candidates', source],
-    queryFn: () =>
-      request<SwapCandidates>(
-        'GET',
-        `/api/changes/swap-candidates${query({
-          date: source!.date,
-          period_number: source!.period_number,
-          group_id: source!.group_id,
-        })}`,
-      ),
-    enabled: source !== null,
-    staleTime: 0,
-    gcTime: 0,
-  })
-}
+export const candidatesQuery = (source: CellRef | null) => ({
+  queryKey: ['admin', 'swap-candidates', source],
+  queryFn: () =>
+    request<SwapCandidates>(
+      'GET',
+      `/api/changes/swap-candidates${query({
+        date: source!.date,
+        period_number: source!.period_number,
+        group_id: source!.group_id,
+      })}`,
+    ),
+  enabled: source !== null,
+  staleTime: 0,
+  gcTime: 0,
+})
+export const useCandidates = (source: CellRef | null) => useQuery(candidatesQuery(source))
 
 /** 저장하지 않고 서버 규칙으로 충돌·경고만 확인한다 */
 export function useValidation(changes: ChangeCreate[] | null) {

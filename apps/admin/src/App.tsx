@@ -20,7 +20,9 @@ import {
   TeachersPage,
   TermsPage,
 } from './master/pages'
-import { ChangePage } from './pages/changes/ChangePage'
+import { AfterschoolChangePage, DaySettingsPage } from './pages/changes/ChangePages'
+import { TeacherAbsencePage } from './pages/changes/TeacherAbsencePage'
+import { TimetablePage } from './pages/changes/TimetablePage'
 import { HistoryPage } from './pages/history/HistoryPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -53,7 +55,12 @@ export function App() {
           <Route path="rooms" element={<RoomsPage />} />
           <Route path="hours" element={<HoursPage />} />
         </Route>
-        <Route path="changes" element={<ChangePage />} />
+        <Route path="changes">
+          <Route index element={<TimetablePage />} />
+          <Route path="teacher" element={<TeacherAbsencePage />} />
+          <Route path="afterschool" element={<AfterschoolChangePage />} />
+          <Route path="days" element={<DaySettingsPage />} />
+        </Route>
         <Route path="assistant">
           <Route index element={<DraftPage />} />
           <Route path="sheet" element={<SheetPage />} />

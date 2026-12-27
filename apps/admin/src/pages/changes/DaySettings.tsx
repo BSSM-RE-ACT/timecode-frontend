@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Button } from '@timecode/ui'
 import { shortDate } from '../../schedule/dates'
 import { request } from '../../schedule/http'
@@ -16,13 +16,7 @@ const HOLIDAY = 0
 type Day = { date: string; path: 'holidays' | 'day-schedules'; label: string; tag: string }
 
 /** 하루 전체에 걸리는 것: 휴일과 그날 교시표(단축·시험) */
-export function DaySettings({
-  kindField,
-  initialDate,
-}: {
-  kindField: ReactNode
-  initialDate: string
-}) {
+export function DaySettings({ initialDate }: { initialDate: string }) {
   const holidays = useHolidays()
   const schedules = useDaySchedules()
   const sets = usePeriodSets()
@@ -81,7 +75,6 @@ export function DaySettings({
           add.mutate(undefined)
         }}
       >
-        {kindField}
         <Field label="날짜">
           <input
             type="date"
