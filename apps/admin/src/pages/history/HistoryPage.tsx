@@ -110,7 +110,7 @@ function Warnings() {
           label={w.severity === 'error' ? '충돌' : '경고'}
           action={
             <Link
-              to={`/changes${query({ date: w.date, group: w.group_ids[0], kind: w.period_number && blockOf(w.period_number) ? 'afterschool' : undefined })}`}
+              to={`/changes${w.period_number && blockOf(w.period_number) ? '/afterschool' : ''}${query({ date: w.date, group: w.group_ids[0] })}`}
             >
               보기
             </Link>

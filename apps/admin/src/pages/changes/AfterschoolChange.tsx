@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AFTERSCHOOL_BLOCKS, BLOCK_NUMBERS, blockOf } from '@timecode/api'
 import type { BlockChangeCreate, BlockNumber, ChangeCreate, ChangeValidation } from '@timecode/api'
@@ -33,10 +33,10 @@ type Form = {
   roomId: number | null
 }
 
-type Props = { kindField: ReactNode; initialDate: string; initialCourse: number | null }
+type Props = { initialDate: string; initialCourse: number | null }
 
 /** 방과후 강좌의 하루 변경. 두 교시를 한 번에 바꾼다 (TCF-34) */
-export function AfterschoolChange({ kindField, initialDate, initialCourse }: Props) {
+export function AfterschoolChange({ initialDate, initialCourse }: Props) {
   const [form, setForm] = useState<Form>({
     type: 'cancel',
     date: initialDate,
@@ -119,7 +119,6 @@ export function AfterschoolChange({ kindField, initialDate, initialCourse }: Pro
           if (body && !blocked) submit.mutate(undefined)
         }}
       >
-        {kindField}
         <Field label="날짜">
           <input
             type="date"

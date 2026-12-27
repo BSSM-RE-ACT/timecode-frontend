@@ -1,27 +1,4 @@
-import type { BoardCell, BoardRead, ChangeCreate, ChangeScope } from '@timecode/api'
-
-export type ChangeKind = 'swap' | 'substitute' | 'cancel' | 'room' | 'event'
-
-export type ChangeForm = {
-  kind: ChangeKind
-  date: string
-  /** 휴강·행사의 대상. 나머지는 항상 학급 단위 */
-  scope: ChangeScope
-  groupId: number | null
-  teacherId: number | null
-  /** 휴강·행사는 여러 교시, 나머지는 첫 번째 것만 쓴다. 비면 종일 */
-  periods: number[]
-  allDay: boolean
-  /** 교체의 B 칸 */
-  dateB: string
-  periodB: number | null
-  /** 보강: 새로 들어갈 교사, 팀티칭이면 빠지는 교사, 과목을 바꿀 때의 과목 */
-  newTeacherId: number | null
-  replacedTeacherId: number | null
-  subjectId: number | null
-  roomId: number | null
-  memo: string
-}
+import type { BoardCell, BoardRead, ChangeCreate } from '@timecode/api'
 
 /** 휴강·행사가 아니라 실제로 수업이 있는 칸인지 */
 export const hasLesson = (
@@ -37,84 +14,34 @@ export function dayCells(boards: (BoardRead | undefined)[], date: string): Board
   return []
 }
 
-const at = (cells: BoardCell[], group: number | null, period: number | null | undefined) =>
-  cells.find((c) => c.group_id === group && c.period_number === period)
+export type RangeScope = 'group' | 'grade' | 'all' | 'teacher'
+/** 휴강·행사처럼 여러 칸에 한꺼번에 거는 변경의 입력값 */
+export type RangeForm = {
+  type: 'cancel' | 'event'
+  date: string
+  scope: RangeScope
+  groupId: number | null
+  grade: number | null
+  teacherId: number | null
+  periods: number[]
+  allDay: boolean
+}
 
-/** 검증용 교체 묶음 번호. 저장은 /changes/swap 이 새 번호를 만든다 */
-const PREVIEW_PAIR = '00000000-0000-4000-8000-000000000000'
-
-/**
- * 입력값 → 등록할 변경 목록. 아직 덜 채웠으면 빈 배열.
- * 교체는 미리보기·검증에만 쓰고 저장은 /changes/swap 으로 한다.
- */
-export function buildChanges(
-  form: ChangeForm,
-  cellsA: BoardCell[],
-  cellsB: BoardCell[],
-): ChangeCreate[] {
-  const { kind, date, groupId } = form
-  const period = form.periods[0]
-  const cell = at(cellsA, groupId, period)
-
-  if (kind === 'cancel' || kind === 'event') {
-    const target = {
-      all: {},
-      group: groupId ? { group_id: groupId } : null,
-      teacher: form.teacherId ? { teacher_id: form.teacherId } : null,
-    }[form.scope]
-    if (!target || (!form.allDay && !form.periods.length)) return []
-    const periods = form.allDay ? [null] : [...form.periods].sort((a, b) => a - b)
-    return periods.map((period_number) => ({
-      date,
-      period_number,
-      scope: form.scope,
-      type: kind,
-      ...target,
-    }))
-  }
-
-  if (!groupId || !period || !hasLesson(cell)) return []
-  const base = { scope: 'group', group_id: groupId } as const
-
-  if (kind === 'room')
-    return form.roomId
-      ? [{ ...base, date, period_number: period, type: 'room', room_id: form.roomId }]
-      : []
-
-  if (kind === 'substitute') {
-    const team = cell.teacher_ids.length > 1
-    if (!form.newTeacherId || (team && !form.replacedTeacherId)) return []
-    return [
-      {
-        ...base,
-        date,
-        period_number: period,
-        type: 'substitute',
-        new_teacher_id: form.newTeacherId,
-        ...(team && { teacher_id: form.replacedTeacherId }),
-        ...(form.subjectId && { subject_id: form.subjectId }),
-      },
-    ]
-  }
-
-  if (!form.periodB || (form.dateB === date && form.periodB === period)) return []
-  const other = at(cellsB, groupId, form.periodB)
-  const place = (date: string, period_number: number, from: BoardCell): ChangeCreate => ({
-    ...base,
-    date,
-    period_number,
-    type: 'swap',
-    subject_id: from.subject_id,
-    new_teacher_id: from.teacher_ids[0],
-    room_id: from.room_id,
-    swap_pair_id: PREVIEW_PAIR,
-  })
-  return [
-    hasLesson(other)
-      ? place(date, period, other)
-      : { ...base, date, period_number: period, type: 'cancel', swap_pair_id: PREVIEW_PAIR },
-    place(form.dateB, form.periodB, cell),
-  ]
+/** 입력값 → 등록할 변경 목록. 아직 덜 채웠으면 빈 배열. 종일이면 교시 없이 1건 */
+export function rangeChanges(form: RangeForm, groups: BoardRead['groups']): ChangeCreate[] {
+  const { type, date } = form
+  const targets: Pick<ChangeCreate, 'scope' | 'group_id' | 'teacher_id'>[] = {
+    all: [{ scope: 'all' as const }],
+    teacher: form.teacherId ? [{ scope: 'teacher' as const, teacher_id: form.teacherId }] : [],
+    group: form.groupId ? [{ scope: 'group' as const, group_id: form.groupId }] : [],
+    grade: groups
+      .filter((g) => g.type === 'class' && g.grade === form.grade)
+      .map((g) => ({ scope: 'group' as const, group_id: g.id })),
+  }[form.scope]
+  const periods = form.allDay ? [null] : [...form.periods].sort((a, b) => a - b)
+  return targets.flatMap((t) =>
+    periods.map((period_number) => ({ date, period_number, type, ...t })),
+  )
 }
 
 function matches(change: ChangeCreate, cell: BoardCell) {
@@ -141,22 +68,5 @@ function apply(cell: BoardCell, change: ChangeCreate): BoardCell {
 /** 그날 칸에 변경을 얹은 모습. 등록하는 변경이 가장 나중 것이라 그대로 덮어쓴다. */
 export function previewDay(cells: BoardCell[], changes: ChangeCreate[], date: string): BoardCell[] {
   const todays = changes.filter((c) => c.date === date)
-  const added = todays
-    .filter((c) => c.type === 'swap' && !at(cells, c.group_id ?? null, c.period_number))
-    .map((c): BoardCell => ({
-      period_number: c.period_number!,
-      group_id: c.group_id!,
-      subject_id: null,
-      teacher_ids: [],
-      room_id: null,
-      status: 'normal',
-      base: null,
-      locked: false,
-      change_ids: [],
-      memo: null,
-      version: '',
-    }))
-  return [...cells, ...added].map((cell) =>
-    todays.filter((c) => matches(c, cell)).reduce(apply, cell),
-  )
+  return cells.map((cell) => todays.filter((c) => matches(c, cell)).reduce(apply, cell))
 }
