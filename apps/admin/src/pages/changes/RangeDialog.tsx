@@ -47,6 +47,12 @@ export function RangeDialog({ board, date, onClose }: Props) {
     event ? '행사를 등록했어요' : '휴강을 등록했어요',
     onClose,
   )
+  const missingTarget = {
+    all: false,
+    group: !form.groupId,
+    grade: !form.grade,
+    teacher: !form.teacherId,
+  }[form.scope]
   return (
     <ChangeDialog
       title="여러 반 행사·휴강"
@@ -55,7 +61,15 @@ export function RangeDialog({ board, date, onClose }: Props) {
       disabled={save.disabled}
       pending={save.pending}
       error={save.error}
-      status={save.ready && <CheckLine {...save.validation} />}
+      status={
+        save.ready ? (
+          <CheckLine {...save.validation} />
+        ) : (
+          <p className="text-sm text-fg-muted">
+            {missingTarget ? '대상을 골라 주세요.' : '교시를 골라 주세요.'}
+          </p>
+        )
+      }
     >
       <Segmented options={TYPES} value={form.type} onChange={(type) => patch({ type })} />
       {event && (

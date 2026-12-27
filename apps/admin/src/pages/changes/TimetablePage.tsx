@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router'
 import type { BoardCell, BoardRead, CellRef, ChangeRead } from '@timecode/api'
 import { Button, cn } from '@timecode/ui'
@@ -50,23 +50,26 @@ export function TimetablePage() {
   const week = mondayOf(date)
   const boardQuery = useBoard(date)
   const board = boardQuery.data
+  const index = useMemo(() => board && indexBoard(board), [board])
+
+  const [pick, setPick] = useState<Pick | null>(null)
+  const clear = () => setPick(null)
+  const swap = useSwapPick(pick, clear, () => setPick((p) => p && { ...p, target: null }))
+  /** 화면에 보이는 모든 주의 변경. 칸이 교체인지 휴강인지, 그 칸만 되돌릴 수 있는지 안다 */
+  const [from, to] = pick ? [swap.weeks[0]!, swap.weeks.at(-1)!] : [week, week]
   const changeQuery = useQuery({
-    queryKey: ['admin', 'changes', week],
+    queryKey: ['admin', 'changes', from, to],
     queryFn: () =>
       request<ChangeRead[]>(
         'GET',
-        `/api/changes${query({ date_from: week, date_to: addDays(week, 4) })}`,
+        `/api/changes${query({ date_from: from, date_to: addDays(to, 4) })}`,
       ),
+    placeholderData: keepPreviousData,
   })
   const changes = useMemo(
     () => new Map(changeQuery.data?.map((c) => [c.id, c])),
     [changeQuery.data],
   )
-  const index = useMemo(() => board && indexBoard(board), [board])
-
-  const [pick, setPick] = useState<Pick | null>(null)
-  const clear = () => setPick(null)
-  const swap = useSwapPick(pick, clear)
   const [menu, setMenu] = useState<DOMRect | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
   const [open, setOpen] = useState<Open | null>(null)
@@ -81,6 +84,19 @@ export function TimetablePage() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [picking])
+
+  // 누르면 표가 통째로 바뀌므로, 고른 칸이 화면에 보이게 하고 키보드 위치도 그 칸에 둔다
+  const table = useRef<HTMLTableElement>(null)
+  const last = useRef<CellRef | null>(null)
+  const [pickedCell, pickedTarget] = [pick?.cell, pick?.target]
+  useEffect(() => {
+    const at = pickedTarget ?? pickedCell ?? last.current
+    last.current = pickedCell ?? null
+    const el = at && table.current?.querySelector<HTMLElement>(`[data-cell="${refKey(at)}"]`)
+    if (!el) return
+    el.focus({ preventScroll: true })
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [pickedCell, pickedTarget])
 
   const lock = useLockToggle()
   const history = useUndo()
@@ -171,6 +187,8 @@ export function TimetablePage() {
         dayOff: d.day_off,
       }))
   /** 바꿀 칸을 고르면 저장한 뒤의 모습을 미리 보여 준다 */
+  const picked = pick && swap.board && findCell(swap.board, pick.cell)
+  const pickedMark = picked && markOf(picked, changes)
   const grid = pick ? (swap.preview?.board ?? swap.board) : board
   const label = (ref: CellRef) =>
     `${index?.groupCode(ref.group_id)} ${slotLabel(ref.date, ref.period_number)}`
@@ -226,11 +244,13 @@ export function TimetablePage() {
     <Page
       title="시간표 변경"
       description={
-        !pick || !swap.movable
+        !pick
           ? '바꾸거나 휴강·결보강할 수업을 누르세요.'
-          : swap.option
-            ? '바뀐 뒤 모습이에요. 맞으면 저장, 아니면 다른 칸을 누르세요.'
-            : '어디로 옮길까요? 추천을 누르거나 표에서 칸을 누르세요.'
+          : !swap.movable
+            ? '이 칸에서 할 일을 고르거나 다른 수업을 누르세요.'
+            : swap.option
+              ? '바뀐 뒤 모습이에요. 맞으면 저장, 아니면 다른 칸을 누르세요.'
+              : '어디로 옮길까요? 추천을 누르거나 표에서 칸을 누르세요.'
       }
       actions={
         <Button
@@ -249,6 +269,7 @@ export function TimetablePage() {
           key={refKey(pick.cell)}
           pick={pick}
           swap={swap}
+          cancelled={pickedMark === '휴강'}
           actions={actionsFor(pick.cell)}
           onChange={(values) => setPick({ ...pick, ...values })}
           onClose={clear}
@@ -270,7 +291,7 @@ export function TimetablePage() {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              className="relative px-1 text-[15px] font-bold hover:underline"
+              className="relative px-1 text-[15px] whitespace-nowrap font-bold hover:underline"
               title="날짜 고르기"
               onClick={() => picker.current?.showPicker()}
             >
@@ -303,6 +324,7 @@ export function TimetablePage() {
                   onClick={() => go(d)}
                 >
                   {dayName(d)} {Number(d.slice(8))}
+                  {d === today() && <span className="block text-[10px] leading-none">오늘</span>}
                 </button>
               ))}
             </div>
@@ -332,7 +354,10 @@ export function TimetablePage() {
         </p>
       ) : (
         <div className="overflow-x-auto border-y border-line-strong">
-          <table className="w-full min-w-[720px] table-fixed border-separate border-spacing-0 text-fg">
+          <table
+            ref={table}
+            className="w-full min-w-[720px] table-fixed border-separate border-spacing-0 text-fg"
+          >
             <colgroup>
               <col className="w-14" />
             </colgroup>
@@ -443,11 +468,11 @@ export function TimetablePage() {
       {anyChange && <p className="text-xs text-fg-muted">노란 칸은 바뀐 수업이에요.</p>}
 
       {menu && <PopupMenu title="다른 작업" anchor={menu} items={others} onClose={closeMenu} />}
-      {open && board && (
+      {open && (pick ? swap.board : board) && (
         <OpenDialog
           key={JSON.stringify(open)}
           open={open}
-          board={board}
+          board={(pick ? swap.board : board)!}
           date={date}
           onClose={close}
         />
@@ -561,10 +586,13 @@ function CellButton({
       disabled={dayOff}
       data-tip={tip && kind && !look ? `${tip}\n${TIP[kind]}` : tip}
       data-look={look}
+      data-cell={refKey(cellRef)}
       aria-pressed={look === 'source'}
       aria-label={`${label} ${text || '빈 칸'} ${lesson ? teachers.join(', ') : ''}${kind ? ` · ${kind}` : ''}${note ? ` · ${note}` : ''}`}
       onClick={() => onClick(cellRef)}
       className={cn(
+        // 위에 붙은 줄과 왼쪽 열에 가리지 않게 스크롤 여백을 둔다
+        'scroll-mt-48 scroll-mb-4 scroll-ml-16 max-md:scroll-mt-80',
         'flex w-full flex-col justify-center overflow-hidden text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500',
         small
           ? 'h-[60px] rounded-cell px-2.5 text-[13px] leading-[1.35]'

@@ -22,6 +22,8 @@ export type Action = MenuItem & {
 type Props = {
   pick: Pick
   swap: SwapPick
+  /** 고른 칸이 휴강인지. 수업이 옮겨 가서 빈 칸과 구별한다 */
+  cancelled: boolean
   actions: Action[]
   onChange: (values: Partial<Pick>) => void
   onClose: () => void
@@ -62,12 +64,13 @@ export function Legend({ counts, preview }: { counts: Record<Kind, number>; prev
 }
 
 /** 표 위에 붙어 있는 줄. 바꿀 칸을 고르기 전에는 칸 수와 단추, 고른 뒤에는 확인과 저장 */
-export function PickBar({ pick, swap, actions, onChange, onClose }: Props) {
+export function PickBar({ pick, swap, cancelled, actions, onChange, onClose }: Props) {
   const [expanded, setExpanded] = useState(false)
   const { board, index, sources, targets, vias, result, option, counts } = swap
   if (!board || !index) return null
   const text = (at: CellRef) => {
     const c = findCell(board, at)
+    if (c?.status === 'event') return c.memo ?? '행사'
     return hasLesson(c) ? index.lessonText(c) : '빈 시간'
   }
   const slot = (cells: CellRef[]) => `${shortDate(cells[0]!.date)} ${periodRange(cells)}`
@@ -101,7 +104,7 @@ export function PickBar({ pick, swap, actions, onChange, onClose }: Props) {
           <div aria-live="polite" className="text-sm">
             <p className="font-medium">
               {code(pick.cell.group_id)}반 {slot(sources.length ? sources : [pick.cell])}{' '}
-              {text(pick.cell)}
+              {cancelled ? '휴강' : text(pick.cell)}
             </p>
             {swap.movable ? (
               <p className="mt-0.5 text-[13px] text-fg-secondary">
@@ -148,6 +151,11 @@ export function PickBar({ pick, swap, actions, onChange, onClose }: Props) {
             {cancel}
           </div>
         </div>
+        {swap.error && (
+          <p role="alert" className="text-[13px] text-cancel-fg">
+            저장하지 못했어요. {swap.error}
+          </p>
+        )}
         {!swap.loading && best.length > 0 && (
           <div role="group" aria-label="추천" className="flex flex-wrap items-center gap-2">
             <span className="text-[13px] font-medium text-brand-600">추천</span>
@@ -255,46 +263,48 @@ export function PickBar({ pick, swap, actions, onChange, onClose }: Props) {
           </Button>
         </div>
       </div>
-      <More>
-        {others.length > 0 && (
-          <div
-            role="group"
-            aria-label="함께 바꿀 반"
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            <span className="mr-1 text-[13px] text-fg-muted">함께 바꿀 반</span>
-            {others.map((g) => {
-              const picked = pick.extra.includes(g.id)
-              const needed = !picked && mates.includes(g.id)
-              return (
-                <button
-                  key={g.id}
-                  type="button"
-                  aria-pressed={picked || needed}
-                  disabled={needed}
-                  title={needed ? '교사나 교실이 겹쳐서 꼭 함께 바꿔야 해요' : undefined}
-                  className={cn(
-                    'h-8 rounded-md border px-2.5 text-[13px] font-medium',
-                    picked || needed
-                      ? 'border-fg bg-fg text-white'
-                      : 'border-line-strong text-fg-secondary hover:bg-subtle',
-                  )}
-                  onClick={() =>
-                    onChange({
-                      extra: picked
-                        ? pick.extra.filter((id) => id !== g.id)
-                        : [...pick.extra, g.id],
-                    })
-                  }
-                >
-                  {g.code}
-                </button>
-              )
-            })}
-          </div>
-        )}
-        <MemoInput value={pick.memo} onChange={(memo) => onChange({ memo })} />
-      </More>
+      {(option || pick.extra.length > 0) && (
+        <More>
+          {others.length > 0 && (
+            <div
+              role="group"
+              aria-label="함께 바꿀 반"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              <span className="mr-1 text-[13px] text-fg-muted">함께 바꿀 반</span>
+              {others.map((g) => {
+                const picked = pick.extra.includes(g.id)
+                const needed = !picked && mates.includes(g.id)
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    aria-pressed={picked || needed}
+                    disabled={needed}
+                    title={needed ? '교사나 교실이 겹쳐서 꼭 함께 바꿔야 해요' : undefined}
+                    className={cn(
+                      'h-8 rounded-md border px-2.5 text-[13px] font-medium',
+                      picked || needed
+                        ? 'border-fg bg-fg text-white'
+                        : 'border-line-strong text-fg-secondary hover:bg-subtle',
+                    )}
+                    onClick={() =>
+                      onChange({
+                        extra: picked
+                          ? pick.extra.filter((id) => id !== g.id)
+                          : [...pick.extra, g.id],
+                      })
+                    }
+                  >
+                    {g.code}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          <MemoInput value={pick.memo} onChange={(memo) => onChange({ memo })} />
+        </More>
+      )}
     </div>
   )
 }
