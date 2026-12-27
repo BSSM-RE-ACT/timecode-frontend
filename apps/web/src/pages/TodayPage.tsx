@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { blockOf, periodName } from '@timecode/api'
 import { Button, cn } from '@timecode/ui'
 import { hasCell } from '../cell-changes'
 import { LessonDetail } from '../components/LessonDetail'
@@ -17,6 +18,7 @@ import {
   type GridDay,
   type Period,
 } from '../timetable-grid'
+import { useAfterschool } from '../use-afterschool'
 import { useNow } from '../use-now'
 import { useClassGroup, usePeriods, useWeekTimetable } from '../use-timetable'
 import type { UnreadChanges } from '../use-unread-changes'
@@ -147,8 +149,14 @@ function NextDay({
               className="flex items-center gap-4 border-b border-line py-2 pl-3 text-sm leading-[1.5] lg:pl-0"
             >
               <span className="w-9 shrink-0 font-mono text-[13px] text-fg-muted">
-                {block.start === block.end ? block.start : `${block.start}–${block.end}`}
-                <span className="sr-only">교시</span>
+                <span aria-hidden="true">
+                  {blockOf(block.start)
+                    ? `방${blockOf(block.start)}`
+                    : block.start === block.end
+                      ? block.start
+                      : `${block.start}–${block.end}`}
+                </span>
+                <span className="sr-only">{periodLabel(block)}</span>
               </span>
               <span className="min-w-0 wrap-anywhere">
                 {cancelled ? '휴강' : joinNames(block, 'subject') || '과목 미등록'}
@@ -179,7 +187,8 @@ export function TodayPage({ selectedClass, unread, onOpenSettings }: Props) {
   const week = currentWeekStart()
   const classGroup = useClassGroup(selectedClass)
   const groupId = classGroup.group?.id ?? null
-  const timetable = useWeekTimetable('groups', groupId, week)
+  const { courseIds } = useAfterschool(week)
+  const timetable = useWeekTimetable('groups', groupId, week, courseIds)
   const days = timetable.isError ? undefined : timetable.data?.gridDays
   const periods = usePeriods(now.date, groupId !== null)
   const [selected, setSelected] = useState<Block | null>(null)
@@ -190,17 +199,22 @@ export function TodayPage({ selectedClass, unread, onOpenSettings }: Props) {
     'groups',
     days && !laterThisWeek ? groupId : null,
     addDays(week, 7),
+    courseIds,
   )
   const nextDay = laterThisWeek ?? nextWeek.data?.gridDays.find(hasLessons)
 
   const lunchAfter = findLunch(periods)?.after ?? null
   const slots = toSlots(days?.find(({ date }) => date === now.date)?.lessons ?? [])
   const nowPeriod = currentPeriod(periods, now.time)
-  const current = slots.find(({ start }) => start === nowPeriod?.number)
-  const isOver = periods.length > 0 && now.time >= periods.at(-1)!.end
+  const current = slots.find(
+    ({ start, end }) => nowPeriod && start <= nowPeriod.number && nowPeriod.number <= end,
+  )
+  // 방과후 강좌를 고르지 않았으면 정규 수업이 끝날 때가 끝이다
+  const lastEnd = periods.find(({ number }) => number === slots.at(-1)?.end)?.end
+  const isOver = lastEnd !== undefined && now.time >= lastEnd
   const subtitle =
     nowPeriod && current
-      ? `지금 ${nowPeriod.number}교시 ${
+      ? `지금 ${periodName(nowPeriod.number)} ${
           current.lessons.every(({ status }) => status === 'cancelled')
             ? '휴강'
             : joinNames(current, 'subject') || '과목 미등록'

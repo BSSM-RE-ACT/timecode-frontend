@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/vite'
 /** 오프라인에서도 쓰는 public 파일 */
 const publicFiles = [
   'manifest.webmanifest',
+  'favicon.svg',
   'apple-touch-icon.png',
   'icon-192.png',
   'icon-512.png',
