@@ -16,6 +16,7 @@ export const NAV: NavGroup[] = [
     items: [
       { to: '/timetable', label: '3단 보기' },
       { to: '/changes', label: '시간표 변경' },
+      { to: '/plan', label: '새 학기 시간표' },
       { to: '/assistant', label: 'AI 도우미' },
     ],
   },
