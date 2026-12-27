@@ -96,6 +96,8 @@ describe('historyRows', () => {
       text: '기본시간표 1,240행 (업로드 #12)',
       revert: { type: 'batch', id: 12 },
     })
+    const [plan] = historyRows([], [{ ...batch, row_counts: { '시간표 짜기': 372 } }], names)
+    expect(plan).toMatchObject({ plan: true, text: '새 학기 시간표 372칸 저장' })
     const done = historyRows([], [{ ...batch, reverted_at: '2026-11-18T00:00:00Z' }], names)
     expect(done[0]!.revert).toBeNull()
   })

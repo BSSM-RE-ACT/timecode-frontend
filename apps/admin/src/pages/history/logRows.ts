@@ -20,7 +20,12 @@ export type HistoryRow = {
   tag: Tag
   /** 되돌리기 요청을 보낼 곳. 되돌릴 수 없으면 null */
   revert: { type: 'log' | 'batch'; id: number } | null
+  /** 새 학기 시간표에서 저장한 묶음 */
+  plan?: boolean
 }
+
+/** 새 학기 시간표에서 저장한 묶음 (백엔드 term_plan.py의 SHEET). 업로드와 같은 방식으로 되돌린다 */
+const PLAN = '시간표 짜기'
 
 const WEEKDAYS = ['', '월', '화', '수', '목', '금']
 const CHANGE_TAGS: Record<ChangeRead['type'], Tag> = {
@@ -140,15 +145,19 @@ export function historyRows(logs: LogRead[], batches: ImportBatchRead[], names: 
     revert: group.every((l) => l.can_revert) ? { type: 'log', id: group[0]!.id } : null,
   }))
   const uploads = batches.map((b): HistoryRow => ({
+    ...(PLAN in b.row_counts && { plan: true }),
     key: `batch-${b.id}`,
     at: b.committed_at,
     user: b.user_name,
     source: b.source,
-    target: '업로드',
-    text: `${Object.entries(b.row_counts)
-      .map(([sheet, n]) => `${sheet} ${n.toLocaleString()}행`)
-      .join(', ')} (업로드 #${b.id})${b.reverted_at ? ' · 되돌림' : ''}`,
-    tag: { label: '업로드', tone: 'plain' },
+    target: PLAN in b.row_counts ? '기본 시간표' : '업로드',
+    text:
+      PLAN in b.row_counts
+        ? `새 학기 시간표 ${b.row_counts[PLAN]!.toLocaleString()}칸 저장${b.reverted_at ? ' · 되돌림' : ''}`
+        : `${Object.entries(b.row_counts)
+            .map(([sheet, n]) => `${sheet} ${n.toLocaleString()}행`)
+            .join(', ')} (업로드 #${b.id})${b.reverted_at ? ' · 되돌림' : ''}`,
+    tag: { label: PLAN in b.row_counts ? '저장' : '업로드', tone: 'plain' },
     revert: b.reverted_at ? null : { type: 'batch', id: b.id },
   }))
   return [...rows, ...uploads].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
