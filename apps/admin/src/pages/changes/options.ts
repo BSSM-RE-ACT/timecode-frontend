@@ -1,6 +1,6 @@
 import type { BoardRead, CellRef } from '@timecode/api'
 import { findCell, hasLesson, refKey, type BoardIndex } from '../../timetable/board'
-import { checkSwap, clashWith, whyNotSwap, type SwapCheck } from '../../timetable/swap'
+import { applySwap, checkSwap, clashWith, whyNotSwap, type SwapCheck } from '../../timetable/swap'
 import { brokenRun, checkRun, runFits, targetsOf } from './cellChange'
 import { togetherSwap, type Pair } from './together'
 
@@ -34,6 +34,76 @@ type Input = {
   answers: (Map<string, SwapCheck> | undefined)[]
   /** 같은 교시를 함께 바꾸려고 직접 고른 다른 반 */
   extra?: number[]
+}
+
+/** 점심은 4교시와 5교시 사이다 */
+export const crossesLunch = (start: CellRef, length: number) =>
+  start.period_number <= 4 && start.period_number + length > 5
+
+/** 이 방법대로 하면 이어진 수업이 점심에 걸치는지 */
+export const optionCrossesLunch = (o: Option, length: number) =>
+  crossesLunch(o.start, length) || (!!o.via && crossesLunch(o.via, length))
+
+/**
+ * 먼저 권할 칸. 바뀌는 수업이 적고, 점심에 걸치거나 다른 이어진 수업을 나누지 않고, 날짜가 가까운 순.
+ * 같은 과목끼리는 바꿔도 달라지는 것이 없어 뺀다.
+ */
+export function suggest(
+  board: BoardRead,
+  sources: CellRef[],
+  options: Map<string, Option | Blocked>,
+  count = 3,
+): Option[] {
+  const n = sources.length
+  const from = sources[0]!
+  const subject = findCell(board, from)?.subject_id
+  const days = (o: Option) => Math.abs(Date.parse(o.start.date) - Date.parse(from.date))
+  const starts = new Map<string, Option>()
+  for (const o of options.values()) if (o.ok) starts.set(refKey(o.start), o)
+  const sorted = [...starts.values()]
+    .filter((o) => {
+      const there = targetsOf(sources, o.start).map((t) => findCell(board, t))
+      return !there.some((c) => hasLesson(c) && c.subject_id === subject)
+    })
+    .map((o) => ({
+      o,
+      order: [
+        RANK[o.kind],
+        Number(optionCrossesLunch(o, n)),
+        Number(brokenRun(board, o.start, n) > 0),
+        days(o),
+        Math.abs(o.start.period_number - from.period_number),
+      ],
+    }))
+    .sort((a, b) => {
+      const i = a.order.findIndex((v, k) => v !== b.order[k])
+      return i < 0 ? 0 : a.order[i]! - b.order[i]!
+    })
+    .map(({ o }) => o)
+  // 한 교시만 다른 칸이 나란히 나오지 않게 겹치는 칸은 하나만 권한다
+  const picked: Option[] = []
+  for (const o of sorted) {
+    const overlaps = picked.some(
+      (p) =>
+        p.start.date === o.start.date &&
+        Math.abs(p.start.period_number - o.start.period_number) < n,
+    )
+    if (!overlaps && picked.push(o) === count) break
+  }
+  return picked
+}
+
+/** 바뀐 뒤의 시간표와, 칸마다 그 수업이 원래 있던 칸 (refKey → 칸) */
+export function previewOf(board: BoardRead, pairs: Pair[]) {
+  const from = new Map<string, CellRef>()
+  let after = board
+  for (const { source, target } of pairs) {
+    const [a, b] = [refKey(source), refKey(target)]
+    const [here, there] = [from.get(a) ?? source, from.get(b) ?? target]
+    from.set(a, there).set(b, here)
+    after = applySwap(after, source, target)
+  }
+  return { board: after, from }
 }
 
 /** 고른 수업과 바꿀 수 있는 칸을 모두 찾는다 (refKey → 방법, 안 되면 이유) */

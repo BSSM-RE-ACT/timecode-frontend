@@ -18,7 +18,7 @@ import {
 } from '../../timetable/swap'
 import { PERIODS } from '../../timetable/week'
 import { brokenRun, lessonRun, targetsOf } from './cellChange'
-import { findOptions, type Kind } from './options'
+import { findOptions, optionCrossesLunch, previewOf, suggest, type Kind } from './options'
 
 /** 표에서 고른 것. 첫 칸을 누르면 생기고, 바꿀 칸을 누르면 target 이 찬다 */
 export type Pick = {
@@ -123,6 +123,14 @@ export function useSwapPick(pick: Pick | null, onSaved: () => void) {
 
   const result = target && options?.get(refKey(target))
   const option = result?.ok ? result : null
+  const best = useMemo(
+    () => (all && options ? suggest(all, sources, options) : []),
+    [all, options, sources],
+  )
+  const preview = useMemo(
+    () => (all && option ? previewOf(all, option.pairs) : null),
+    [all, option],
+  )
   const steps = useMemo(
     () => (all && option ? option.pairs.map((p) => toStep(all, p.source, p.target)) : null),
     [all, option],
@@ -163,8 +171,13 @@ export function useSwapPick(pick: Pick | null, onSaved: () => void) {
     sources,
     options,
     counts,
+    /** 먼저 권할 칸 */
+    best,
     result,
     option,
+    /** 저장하면 될 시간표 */
+    preview,
+    lunch: !!option && optionCrossesLunch(option, sources.length),
     targets: option ? targetsOf(sources, option.start) : NONE,
     /** 세 수업 돌리기에서 원래 수업이 옮겨 갈 칸 */
     vias: option?.via ? targetsOf(sources, option.via) : NONE,
