@@ -141,11 +141,14 @@ export const adminScheduleHandlers = [
   http.get(
     '/api/changes/swap-candidates',
     route(({ q }) =>
-      db().swapCandidates({
-        date: q.get('date')!,
-        period_number: Number(q.get('period_number')),
-        group_id: Number(q.get('group_id')),
-      }),
+      db().swapCandidates(
+        {
+          date: q.get('date')!,
+          period_number: Number(q.get('period_number')),
+          group_id: Number(q.get('group_id')),
+        },
+        q.get('week') ?? undefined,
+      ),
     ),
   ),
   http.post(

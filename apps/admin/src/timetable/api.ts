@@ -47,8 +47,9 @@ export function useWeekHours(week: string) {
 }
 
 /** 바꿀 수 있는 칸과 2단계 연쇄 교체를 서버가 찾아 준다 */
-export const candidatesQuery = (source: CellRef | null) => ({
-  queryKey: ['admin', 'swap-candidates', source],
+/** week 는 찾을 주의 월요일. 비우면 고른 수업의 주 */
+export const candidatesQuery = (source: CellRef | null, week?: string) => ({
+  queryKey: ['admin', 'swap-candidates', source, week],
   queryFn: () =>
     request<SwapCandidates>(
       'GET',
@@ -56,6 +57,7 @@ export const candidatesQuery = (source: CellRef | null) => ({
         date: source!.date,
         period_number: source!.period_number,
         group_id: source!.group_id,
+        week,
       })}`,
     ),
   enabled: source !== null,

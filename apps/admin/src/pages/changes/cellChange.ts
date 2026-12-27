@@ -1,13 +1,6 @@
-import type {
-  BoardCell,
-  BoardRead,
-  CellRef,
-  ChangeCreate,
-  ChangeRead,
-  SwapStep,
-} from '@timecode/api'
+import type { BoardCell, BoardRead, CellRef, ChangeCreate, ChangeRead } from '@timecode/api'
 import { findDay, refKey, type BoardIndex } from '../../timetable/board'
-import { checkSwap, toStep, type SwapCheck } from '../../timetable/swap'
+import { checkSwap, type SwapCheck } from '../../timetable/swap'
 import { PERIODS } from '../../timetable/week'
 import { hasLesson } from './changeForm'
 
@@ -66,9 +59,6 @@ export function checkRun(
   )
   return checks.find((c) => !c.ok) ?? checks.find((c) => c.ok && c.kind === 'swap') ?? checks[0]!
 }
-
-export const runSteps = (board: BoardRead, sources: CellRef[], start: CellRef): SwapStep[] =>
-  targetsOf(sources, start).map((target, i) => toStep(board, sources[i]!, target))
 
 /** start 부터 n칸과 바꾸면 중간이 잘리는, 이어진 수업의 전체 시간 수. 안 잘리면 0 */
 export function brokenRun(board: BoardRead, start: CellRef, n: number): number {

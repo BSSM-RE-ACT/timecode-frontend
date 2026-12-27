@@ -1,5 +1,5 @@
 import type { BoardRead, CellRef } from '@timecode/api'
-import { findCell, hasLesson, refKey, type BoardIndex } from '../../timetable/board'
+import { findCell, hasLesson, type BoardIndex } from '../../timetable/board'
 import { applySwap, clashWith, whyNotSwap } from '../../timetable/swap'
 import { runFits, targetsOf } from './cellChange'
 
@@ -71,19 +71,3 @@ const isSame = (a: Cell, b: Cell) =>
   a.subject_id === b.subject_id &&
   a.room_id === b.room_id &&
   String(a.teacher_ids) === String(b.teacher_ids)
-
-/** 다른 반까지 함께 바꿔야 되는 칸들 (refKey → 결과). 되는 것만 담는다 */
-export function togetherWeek(
-  board: BoardRead,
-  ix: BoardIndex,
-  sources: CellRef[],
-  starts: CellRef[],
-  extra: number[] = [],
-) {
-  const found = new Map<string, Extract<Together, { ok: true }>>()
-  for (const start of starts) {
-    const result = togetherSwap(board, ix, sources, start, extra)
-    if (result.ok) found.set(refKey(start), result)
-  }
-  return found
-}
