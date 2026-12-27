@@ -4,13 +4,11 @@ import { createPortal } from 'react-dom'
 export type MenuItem = {
   label: string
   disabled?: string | null
-  /** 더보기를 눌러야 보이는 항목 */
-  more?: boolean
   run: () => void
 }
 
 /** 칸을 누르면 그 자리에 뜨는 메뉴. 못 쓰는 항목은 이유를 title 로 알려 준다 */
-export function CellMenu({
+export function PopupMenu({
   title,
   anchor,
   items,
@@ -22,8 +20,6 @@ export function CellMenu({
   onClose: () => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [expanded, setExpanded] = useState(false)
-  const shown = items.filter((item) => expanded || !item.more)
   const [at, setAt] = useState({ left: anchor.left, top: anchor.bottom + 4 })
 
   useLayoutEffect(() => {
@@ -38,7 +34,7 @@ export function CellMenu({
     })
     const buttons = el.querySelectorAll<HTMLElement>('button:not(:disabled)')
     buttons[0]?.focus({ preventScroll: true })
-  }, [anchor, expanded])
+  }, [anchor])
 
   useEffect(() => {
     const outside = (e: Event) => {
@@ -74,7 +70,7 @@ export function CellMenu({
       style={at}
     >
       <p className="truncate px-3 py-1.5 text-xs text-fg-muted">{title}</p>
-      {shown.map((item) => (
+      {items.map((item) => (
         <button
           key={item.label}
           type="button"
@@ -90,16 +86,6 @@ export function CellMenu({
           {item.label}
         </button>
       ))}
-      {shown.length < items.length && (
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => setExpanded(true)}
-          className="block w-full border-t border-line px-3 py-2 text-left text-[13px] text-fg-muted hover:bg-subtle focus:bg-subtle focus:outline-none"
-        >
-          더보기
-        </button>
-      )}
     </div>,
     document.body,
   )
