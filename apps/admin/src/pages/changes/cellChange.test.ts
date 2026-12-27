@@ -9,7 +9,6 @@ import {
   lessonRun,
   markOf,
   revertible,
-  runSteps,
   substituteChanges,
 } from './cellChange'
 import { previewDay } from './changeForm'
@@ -92,13 +91,6 @@ describe('checkRun', () => {
 
   it('세 칸이 모두 되면 교체할 수 있다', () => {
     expect(check(board(), at(TUE, 1))).toEqual({ ok: true, kind: 'swap' })
-    const steps = runSteps(board(), lessonRun(board(), at(MON, 2)), at(TUE, 1))
-    expect(steps.map((s) => [s.source.period_number, s.target.period_number])).toEqual([
-      [2, 1],
-      [3, 2],
-      [4, 3],
-    ])
-    expect(steps[0]!.target.version).toBe('1-1')
   })
   it('한 칸이라도 교사가 겹치면 안 된다', () => {
     expect(check(board([cell(3, 2, 20, 200)]), at(TUE, 1)).ok).toBe(false)

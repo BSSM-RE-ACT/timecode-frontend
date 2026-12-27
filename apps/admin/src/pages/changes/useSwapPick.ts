@@ -1,13 +1,14 @@
 import { useMemo } from 'react'
-import { useQueries } from '@tanstack/react-query'
-import type { BoardRead, CellRef } from '@timecode/api'
-import { addDays, mondayOf } from '../../schedule/dates'
-import { useBoard } from '../../schedule/queries'
+import { useQueries, type UseQueryResult } from '@tanstack/react-query'
+import type { BoardRead, CellRef, SwapCandidates } from '@timecode/api'
+import { addDays, mondayOf, today } from '../../schedule/dates'
+import { boardQuery } from '../../schedule/queries'
 import { showSnackbar } from '../../schedule/snackbarStore'
 import { useUndo } from '../../schedule/useUndo'
 import { candidatesQuery, errorText, useSwap, useValidation } from '../../timetable/api'
 import { findCell, indexBoard, refKey } from '../../timetable/board'
 import {
+  applySwap,
   checkWeek,
   mergeChecks,
   toChanges,
@@ -16,8 +17,8 @@ import {
   type SwapCheck,
 } from '../../timetable/swap'
 import { PERIODS } from '../../timetable/week'
-import { brokenRun, checkRun, lessonRun, runSteps, targetsOf } from './cellChange'
-import { togetherSwap, togetherWeek, type Together } from './together'
+import { brokenRun, lessonRun, targetsOf } from './cellChange'
+import { findOptions, type Kind } from './options'
 
 /** 표에서 고른 것. 첫 칸을 누르면 생기고, 바꿀 칸을 누르면 target 이 찬다 */
 export type Pick = {
@@ -28,6 +29,8 @@ export type Pick = {
   /** 같은 교시를 함께 바꾸려고 직접 고른 다른 반 */
   extra: number[]
   memo: string
+  /** 고른 수업의 주 다음으로 몇 주를 더 볼지 */
+  ahead: number
 }
 
 export const pickOf = (cell: CellRef): Pick => ({
@@ -36,85 +39,104 @@ export const pickOf = (cell: CellRef): Pick => ({
   together: true,
   extra: [],
   memo: '',
+  ahead: 1,
 })
 
 const NONE: CellRef[] = []
 
-/** 고른 수업을 어느 칸과 바꿀 수 있는지 보고, 바꿀 칸까지 고르면 저장한다. date 는 지금 보는 날 */
-export function useSwapPick(pick: Pick | null, date: string, onSaved: () => void) {
+/** 고른 수업의 주와 다음 주. 아직 안 지난 앞 주가 있으면 그 주도 */
+export function weeksOf(day: string, ahead: number, now: string): string[] {
+  const week = mondayOf(day)
+  const before = addDays(week, -7)
+  const after = Array.from({ length: ahead + 1 }, (_, i) => addDays(week, i * 7))
+  return before >= mondayOf(now) ? [before, ...after] : after
+}
+
+const mergeBoards = (results: UseQueryResult<BoardRead>[]) => ({
+  boards: results.map((r) => r.data),
+  failed: results.some((r) => r.isError),
+})
+const mergeAnswers = (results: UseQueryResult<SwapCandidates>[]) => ({
+  data: results.map((r) => r.data),
+  pending: results.some((r) => r.isPending),
+})
+
+/** 고른 수업과 바꿀 수 있는 칸을 여러 주에서 모두 찾고, 바꿀 칸까지 고르면 저장한다 */
+export function useSwapPick(pick: Pick | null, onSaved: () => void) {
   const ref = pick?.cell ?? null
   const together = pick?.together ?? true
-  const extra = pick?.extra ?? NO_GROUPS
+  const extra = pick?.extra
   const target = pick?.target ?? null
-  const week = mondayOf(date)
-  const mine = useBoard(ref?.date ?? date).data
-  const seen = useBoard(date).data
-  const sameWeek = !ref || mondayOf(ref.date) === week
+  const ahead = pick?.ahead ?? 1
 
-  /** 보는 주가 고른 수업의 주와 다르면 두 주를 이어 붙여 한 시간표로 다룬다 */
-  const all: BoardRead | undefined = useMemo(
-    () => (sameWeek ? mine : mine && seen && { ...mine, days: [...mine.days, ...seen.days] }),
-    [sameWeek, mine, seen],
-  )
+  const weeks = useMemo(() => (ref ? weeksOf(ref.date, ahead, today()) : []), [ref, ahead])
+  const { boards, failed } = useQueries({ queries: weeks.map(boardQuery), combine: mergeBoards })
+  /** 여러 주를 이어 붙여 한 시간표로 다룬다. 아직 못 받은 주는 빠진다 */
+  const all: BoardRead | undefined = useMemo(() => {
+    const got = boards.filter((b) => b !== undefined)
+    const mine = got.find((b) => b.days.some((d) => d.date === ref?.date))
+    return mine && { ...mine, days: got.flatMap((b) => b.days) }
+  }, [boards, ref])
   const index = useMemo(() => all && indexBoard(all), [all])
-  const run = mine && ref ? lessonRun(mine, ref) : NONE
-  const sources = useMemo(
-    () => (mine && ref ? (together ? lessonRun(mine, ref) : [ref]) : NONE),
-    [mine, ref, together],
-  )
-  const blocked = mine && ref ? whyNotMovable(findCell(mine, ref)) : null
-  const movable = !!mine && !!ref && !blocked
 
-  // 교사 출장·빈 칸 고정은 서버만 안다. 답은 수업이 있는 주의 칸만 온다
-  const candidates = useQueries({
-    queries: (movable ? sources : NONE).map((s) => candidatesQuery(s)),
+  const run = useMemo(() => (all && ref ? lessonRun(all, ref) : NONE), [all, ref])
+  const sources = useMemo(() => (together || !ref ? run : [ref]), [run, ref, together])
+  const blocked = all && ref ? whyNotMovable(findCell(all, ref)) : null
+  const movable = !!all && !!ref && !blocked
+
+  /** 보여 줄 날. 앞으로의 수업을 고르면 지난 날은 뺀다 */
+  const days = useMemo(() => {
+    const now = today()
+    return (all?.days ?? []).filter((d) => !ref || ref.date < now || d.date >= now)
+  }, [all, ref])
+
+  // 교사 출장·빈 칸 고정·그날 교시표는 서버만 안다
+  const asked = movable ? sources.flatMap((s) => weeks.map((week) => ({ s, week }))) : []
+  const { data: answers, pending } = useQueries({
+    queries: asked.map(({ s, week }) => candidatesQuery(s, week)),
+    combine: mergeAnswers,
   })
-  const answers =
-    !mine || !index || !movable
-      ? []
-      : sources.map((s, i) => {
-          const server = candidates[i]?.data
-          return server && mergeChecks(checkWeek(mine, index, s), server)
-        })
-  /** 다른 반까지 함께 바꾸면 되는 칸 */
-  const wider = useMemo(() => {
+  const options = useMemo(() => {
     if (!all || !index || !ref || !movable) return null
-    const starts = [0, 1, 2, 3, 4].flatMap((i) =>
-      PERIODS.map((n) => ({ date: addDays(week, i), period_number: n, group_id: ref.group_id })),
-    )
-    return togetherWeek(all, index, sources, starts, extra)
-  }, [all, index, ref, movable, sources, week, extra])
-  /** 이 반만 바꿀 수 있으면 그렇게 하고, 다른 반과 겹치면 그 반도 함께 바꾸는 방법을 찾는다 */
-  const check = (start: CellRef): SwapCheck | Together | null => {
-    if (!all || !index || !movable) return null
-    if (extra.length)
-      return wider?.get(refKey(start)) ?? togetherSwap(all, index, sources, start, extra)
-    const alone = checkRun(all, index, sources, start, answers)
-    if (alone.ok) return alone
-    const found = wider?.get(refKey(start))
-    // 이 반만으로 되는데 막혔다면 교사 출장처럼 서버만 아는 이유라 함께 바꿔도 안 된다
-    return found && found.groups.length > 1 ? found : alone
-  }
+    const mine = new Set(sources.map(refKey))
+    const cells = days
+      .flatMap((d) =>
+        PERIODS.map((n) => ({ date: d.date, period_number: n, group_id: ref.group_id })),
+      )
+      .filter((c) => !mine.has(refKey(c)))
+    const merged = sources.map((s, i) => {
+      const local = [...checkWeek(all, index, s)]
+      return new Map<string, SwapCheck>(
+        weeks.flatMap((week, w) => {
+          const server = answers[i * weeks.length + w]
+          if (!server) return []
+          const inWeek = local.filter(([key]) => {
+            const date = key.slice(0, 10)
+            return date >= week && date < addDays(week, 7)
+          })
+          return [...mergeChecks(new Map(inWeek), server)]
+        }),
+      )
+    })
+    return findOptions({ board: all, ix: index, sources, cells, answers: merged, extra })
+  }, [all, index, ref, movable, sources, days, weeks, answers, extra])
 
-  const result = target && check(target)
-  const ok = !!result?.ok
-  /** 함께 바꿀 다른 반까지 담은 결과. 이 반만 바꾸면 null */
-  const joint = result?.ok && 'pairs' in result ? result : null
-  const isJoint = !!joint
-  const steps = useMemo(() => {
-    if (!all || !ok || !target) return null
-    const found = isJoint && wider?.get(refKey(target))
-    return found
-      ? found.pairs.map((p) => toStep(all, p.source, p.target))
-      : runSteps(all, sources, target)
-  }, [all, ok, isJoint, wider, target, sources])
-  const changes = useMemo(
-    () =>
-      steps && all
-        ? steps.flatMap((s) => toChanges(all, s.source, s.target, crypto.randomUUID()))
-        : null,
-    [steps, all],
+  const result = target && options?.get(refKey(target))
+  const option = result?.ok ? result : null
+  const steps = useMemo(
+    () => (all && option ? option.pairs.map((p) => toStep(all, p.source, p.target)) : null),
+    [all, option],
   )
+  const changes = useMemo(() => {
+    if (!all || !option) return null
+    let now = all
+    // 돌려 바꾸기는 같은 칸이 두 번 바뀌므로 앞 단계의 결과 위에서 만든다
+    return option.pairs.flatMap((p) => {
+      const made = toChanges(now, p.source, p.target, crypto.randomUUID())
+      now = applySwap(now, p.source, p.target)
+      return made
+    })
+  }, [all, option])
   const validation = useValidation(changes)
   const { undo } = useUndo()
   const swap = useSwap(() => {
@@ -122,21 +144,33 @@ export function useSwapPick(pick: Pick | null, date: string, onSaved: () => void
     onSaved()
   })
 
+  /** 방법마다 바꿀 수 있는 칸 수 */
+  const counts: Record<Kind, number> = { swap: 0, move: 0, chain: 0, together: 0 }
+  for (const o of options?.values() ?? []) if (o.ok) counts[o.kind]++
+
   return {
     board: all,
     index,
+    days,
+    weeks,
+    failed,
     /** 못 바꾸는 수업이면 그 이유 */
     blocked,
     movable,
-    loading: candidates.some((c) => c.isPending),
+    loading: movable && (pending || boards.some((b) => !b)),
     /** 고른 칸과 이어진 전체 시간 수 */
     runLength: run.length,
     sources,
-    targets: target ? targetsOf(sources, target) : NONE,
-    check,
+    options,
+    counts,
     result,
-    pairs: joint?.pairs.filter((p) => p.source.group_id !== ref?.group_id) ?? [],
-    broken: all && ok && target ? brokenRun(all, target, sources.length) : 0,
+    option,
+    targets: option ? targetsOf(sources, option.start) : NONE,
+    /** 세 수업 돌리기에서 원래 수업이 옮겨 갈 칸 */
+    vias: option?.via ? targetsOf(sources, option.via) : NONE,
+    /** 함께 바뀌는 다른 반의 칸 */
+    others: option?.pairs.filter((p) => p.source.group_id !== ref?.group_id) ?? [],
+    broken: all && option ? brokenRun(all, option.start, sources.length) : 0,
     validation,
     canSave: !!steps && !validation.isFetching && !!validation.data?.ok,
     saving: swap.isPending,
@@ -145,7 +179,5 @@ export function useSwapPick(pick: Pick | null, date: string, onSaved: () => void
     save: () => steps && swap.mutate({ swaps: steps, memo: pick?.memo.trim() || null }),
   }
 }
-
-const NO_GROUPS: number[] = []
 
 export type SwapPick = ReturnType<typeof useSwapPick>

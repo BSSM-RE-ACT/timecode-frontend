@@ -720,10 +720,10 @@ export class ScheduleDb {
   }
 
   /** 연쇄 교체는 화면 확인용이라 같은 날 칸을 거치는 것만 찾는다 */
-  swapCandidates(ref: CellRef): SwapCandidates {
+  swapCandidates(ref: CellRef, week = ref.date): SwapCandidates {
     if (!hasLesson(this.cell(ref))) throw new MockError(422, '옮길 수업이 없습니다')
     const source = this.versioned(ref)
-    const monday = mondayOf(ref.date)
+    const monday = mondayOf(week)
     const refs = [0, 1, 2, 3, 4]
       .map((i) => addDays(monday, i))
       .filter((date) => !this.isOff(date))

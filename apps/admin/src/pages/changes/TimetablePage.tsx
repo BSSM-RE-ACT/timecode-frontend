@@ -4,13 +4,13 @@ import { useNavigate, useSearchParams } from 'react-router'
 import type { BoardCell, BoardRead, CellRef, ChangeRead } from '@timecode/api'
 import { Button, cn } from '@timecode/ui'
 import { Page } from '../../layout/Page'
-import { addDays, dayName, mondayOf, nextSchoolDay } from '../../schedule/dates'
+import { addDays, dayName, mondayOf, nextSchoolDay, today } from '../../schedule/dates'
 import { query, request } from '../../schedule/http'
 import { useLockToggle } from '../../schedule/locks'
 import { useBoard, useScheduleMutation } from '../../schedule/queries'
 import { showSnackbar } from '../../schedule/snackbarStore'
 import { useUndo, useUndoShortcut } from '../../schedule/useUndo'
-import { cellTip, findCell, indexBoard, refKey, sameRef } from '../../timetable/board'
+import { cellTip, findCell, findDay, indexBoard, refKey, sameRef } from '../../timetable/board'
 import { Select } from '../../timetable/Select'
 import { LoadError, Skeleton } from '../../timetable/States'
 import { TipLayer } from '../../timetable/TipLayer'
@@ -32,7 +32,6 @@ type Open = { kind: 'substitute' | 'cancel' | 'edit'; cell: CellRef } | { kind: 
 export function TimetablePage() {
   const [params, setParams] = useSearchParams()
   const date = dateParam(params)
-  const weekly = params.get('view') === 'week'
   const grade = Number(params.get('grade')) || 0
   const marked = Number(params.get('group')) || null
   const set = (values: Record<string, string | null>) =>
@@ -64,8 +63,8 @@ export function TimetablePage() {
   const index = useMemo(() => board && indexBoard(board), [board])
 
   const [pick, setPick] = useState<Pick | null>(null)
-  const clear = useCallback(() => setPick(null), [])
-  const swap = useSwapPick(pick, date, clear)
+  const clear = () => setPick(null)
+  const swap = useSwapPick(pick, clear)
   const [menu, setMenu] = useState<DOMRect | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
   const [open, setOpen] = useState<Open | null>(null)
@@ -75,10 +74,10 @@ export function TimetablePage() {
   const picking = !!pick && !open
   useEffect(() => {
     if (!picking) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && clear()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPick(null)
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [picking, clear])
+  }, [picking])
 
   const lock = useLockToggle()
   const history = useUndo()
@@ -94,19 +93,13 @@ export function TimetablePage() {
     },
   )
 
-  /** 고른 수업은 그대로 두고 보는 날만 옮긴다. 다른 주로 가면 바꿀 칸은 다시 고른다 */
-  const go = (to: string, view?: 'day' | 'week') => {
-    if (mondayOf(to) !== week) setPick((p) => p && { ...p, target: null })
-    set({ date: to, ...(view && { view: view === 'week' ? 'week' : null }) })
-  }
+  const go = (to: string) => set({ date: to })
 
   const isSource = (ref: CellRef) => swap.sources.some((s) => sameRef(s, ref))
   const onCell = (ref: CellRef) => {
     swap.resetError()
     if (pick && isSource(ref)) return clear()
-    if (pick && swap.movable && ref.group_id === pick.cell.group_id)
-      return setPick({ ...pick, target: ref })
-    setPick(pickOf(ref))
+    setPick(pick && swap.movable ? { ...pick, target: ref } : pickOf(ref))
   }
 
   const actionsFor = (ref: CellRef): Action[] => {
@@ -158,7 +151,23 @@ export function TimetablePage() {
   const classes = board ? classesOf(board) : []
   const grades = [...new Set(classes.flatMap((g) => g.grade ?? []))].sort()
   const rows = classes.filter((g) => !grade || g.grade === grade)
-  const days = board?.days.filter((d) => weekly || d.date === date) ?? []
+  /** 평소에는 그날의 모든 반, 수업을 고르면 그 반의 여러 주 */
+  const lines: Line[] = !pick
+    ? rows.map((g) => ({
+        key: String(g.id),
+        head: g.code,
+        date,
+        group: g.id,
+        dayOff: !!board?.days.find((d) => d.date === date)?.day_off,
+      }))
+    : swap.days.map((d) => ({
+        key: d.date,
+        head: `${dayName(d.date)} ${Number(d.date.slice(8))}`,
+        date: d.date,
+        group: pick.cell.group_id,
+        dayOff: d.day_off,
+      }))
+  const grid = pick ? swap.board : board
   const label = (ref: CellRef) =>
     `${index?.groupCode(ref.group_id)} ${slotLabel(ref.date, ref.period_number)}`
   /** 고른 수업을 기준으로 칸을 어떻게 보일지 */
@@ -166,27 +175,19 @@ export function TimetablePage() {
     if (!pick) return {}
     if (isSource(ref)) return { look: 'source' }
     if (!swap.movable) return {}
-    if (swap.result?.ok) {
-      if (swap.targets.some((t) => sameRef(t, ref))) return { look: 'target' }
-      if (swap.pairs.some((p) => sameRef(p.source, ref) || sameRef(p.target, ref)))
-        return { look: 'mate' }
-    }
-    if (ref.group_id !== pick.cell.group_id) return { look: 'dim' }
-    const c = swap.check(ref)
-    if (!c?.ok) return { look: 'dim', reason: c?.reason }
-    const more = 'groups' in c ? c.groups.filter((id) => id !== ref.group_id).length : 0
-    return { look: 'open', more }
+    if (swap.targets.some((t) => sameRef(t, ref))) return { look: 'target' }
+    if (swap.vias.some((t) => sameRef(t, ref))) return { look: 'mate' }
+    const o = swap.options?.get(refKey(ref))
+    if (!o?.ok) return { look: 'dim', reason: o?.reason }
+    const mates = new Set(o.pairs.map((p) => p.source.group_id)).size - 1
+    const note = o.kind === 'chain' ? '세 수업 돌리기' : mates > 0 ? `+${mates}반 함께` : undefined
+    return { look: 'open', note }
   }
-  const anyChange = days.some((d) =>
-    d.cells.some((c) => c.status !== 'normal' && rows.some((g) => g.id === c.group_id)),
+  const anyChange = lines.some(
+    (l) =>
+      !!grid &&
+      !!findDay(grid, l.date)?.cells.some((c) => c.group_id === l.group && c.status !== 'normal'),
   )
-  /** 고른 수업을 옮길 수 있는 그날의 칸 수 */
-  const openCells = (day: string) =>
-    pick && swap.movable
-      ? PERIODS.filter(
-          (n) => swap.check({ date: day, period_number: n, group_id: pick.cell.group_id })?.ok,
-        ).length
-      : 0
   const weekDays = [0, 1, 2, 3, 4].map((i) => addDays(week, i))
   const close = () => {
     setOpen(null)
@@ -195,27 +196,14 @@ export function TimetablePage() {
   const arrow =
     'flex size-8 items-center justify-center rounded-md border border-line-strong text-fg-secondary hover:bg-subtle'
 
-  const periodHeads = days.flatMap((d) =>
-    PERIODS.map((n) => (
-      <th
-        key={d.date + n}
-        scope="col"
-        aria-label={slotLabel(d.date, n)}
-        className={cn(
-          'sticky z-10 border-b border-b-line-strong bg-canvas text-xs font-normal text-fg-secondary',
-          weekly ? 'top-8 h-7' : 'top-0 h-9',
-          n === 1 && 'border-l border-l-line-strong',
-        )}
-      >
-        {weekly ? n : `${n}교시`}
-      </th>
-    )),
-  )
-
   return (
     <Page
       title="시간표 변경"
-      description="바꿀 수업을 누르세요."
+      description={
+        pick && swap.movable
+          ? '옮길 칸을 누르세요. 파란 칸은 바로 바꿀 수 있어요.'
+          : '바꿀 수업을 누르세요.'
+      }
       actions={
         <Button
           type="button"
@@ -228,104 +216,91 @@ export function TimetablePage() {
         </Button>
       }
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <Select
-          aria-label="학년"
-          value={grade}
-          onChange={(e) => {
-            clear()
-            set({ grade: e.target.value.replace('0', '') })
-          }}
-        >
-          <option value={0}>전체 학년</option>
-          {grades.map((g) => (
-            <option key={g} value={g}>
-              {g}학년
-            </option>
-          ))}
-        </Select>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            className="relative px-1 text-[15px] font-bold hover:underline"
-            title="날짜 고르기"
-            onClick={() => picker.current?.showPicker()}
+      {pick ? (
+        <PickBar
+          key={refKey(pick.cell)}
+          pick={pick}
+          swap={swap}
+          actions={actionsFor(pick.cell)}
+          onChange={(values) => setPick({ ...pick, ...values })}
+          onClose={clear}
+        />
+      ) : (
+        <div className="flex min-h-20 flex-wrap items-center gap-x-4 gap-y-3">
+          <Select
+            aria-label="학년"
+            value={grade}
+            onChange={(e) => set({ grade: e.target.value.replace('0', '') })}
           >
-            {Number(date.slice(5, 7))}월
-            <input
-              ref={picker}
-              type="date"
-              aria-label="날짜"
-              tabIndex={-1}
-              className="pointer-events-none absolute bottom-0 left-0 size-px opacity-0"
-              value={date}
-              onChange={(e) => e.target.value && go(nextSchoolDay(e.target.value))}
-            />
-          </button>
-          <button
-            type="button"
-            className={arrow}
-            aria-label="이전 주"
-            onClick={() => go(addDays(date, -7))}
-          >
-            ‹
-          </button>
-          <div role="group" aria-label="보는 날" className="flex items-center gap-1">
-            {weekDays.map((d) => {
-              const count = openCells(d)
-              return (
+            <option value={0}>전체 학년</option>
+            {grades.map((g) => (
+              <option key={g} value={g}>
+                {g}학년
+              </option>
+            ))}
+          </Select>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              className="relative px-1 text-[15px] font-bold hover:underline"
+              title="날짜 고르기"
+              onClick={() => picker.current?.showPicker()}
+            >
+              {Number(date.slice(5, 7))}월
+              <input
+                ref={picker}
+                type="date"
+                aria-label="날짜"
+                tabIndex={-1}
+                className="pointer-events-none absolute bottom-0 left-0 size-px opacity-0"
+                value={date}
+                onChange={(e) => e.target.value && go(nextSchoolDay(e.target.value))}
+              />
+            </button>
+            <button
+              type="button"
+              className={arrow}
+              aria-label="이전 주"
+              onClick={() => go(addDays(date, -7))}
+            >
+              ‹
+            </button>
+            <div role="group" aria-label="보는 날" className="flex items-center gap-1">
+              {weekDays.map((d) => (
                 <button
                   key={d}
                   type="button"
-                  aria-pressed={!weekly && d === date}
-                  className={chip(!weekly && d === date)}
-                  onClick={() => go(d, 'day')}
+                  aria-pressed={d === date}
+                  className={chip(d === date)}
+                  onClick={() => go(d)}
                 >
                   {dayName(d)} {Number(d.slice(8))}
-                  {pick && swap.movable && (
-                    <span className="block text-[10px] leading-none font-normal">
-                      {count ? `${count}칸` : '없음'}
-                    </span>
-                  )}
                 </button>
-              )
-            })}
+              ))}
+            </div>
             <button
               type="button"
-              aria-pressed={weekly}
-              className={cn(chip(weekly), 'max-sm:hidden')}
-              onClick={() => go(date, 'week')}
+              className={arrow}
+              aria-label="다음 주"
+              onClick={() => go(addDays(date, 7))}
             >
-              한 주
+              ›
             </button>
           </div>
-          <button
-            type="button"
-            className={arrow}
-            aria-label="다음 주"
-            onClick={() => go(addDays(date, 7))}
-          >
-            ›
-          </button>
         </div>
-      </div>
+      )}
 
       {boardQuery.isError ? (
         <LoadError error={boardQuery.error} onRetry={() => boardQuery.refetch()} />
-      ) : !board || !index ? (
+      ) : !board || !index || !grid ? (
         <Skeleton />
       ) : rows.length === 0 ? (
         <p className="border-y border-line py-16 text-center text-sm text-fg-muted">
           등록된 학급이 없어요. 엑셀 업로드에서 시간표를 먼저 올려 주세요.
         </p>
       ) : (
-        <div className="@container max-h-[75vh] overflow-auto border-y border-line-strong">
-          <table
-            className={cn(
-              'w-full table-fixed border-separate border-spacing-0 text-fg',
-              weekly ? 'min-w-[1960px]' : 'min-w-[720px]',
-            )}
-          >
+        <div className="overflow-x-auto border-y border-line-strong">
+          <table className="w-full min-w-[720px] table-fixed border-separate border-spacing-0 text-fg">
             <colgroup>
               <col className="w-14" />
             </colgroup>
@@ -333,100 +308,104 @@ export function TimetablePage() {
               <tr>
                 <th
                   scope="col"
-                  rowSpan={weekly ? 2 : 1}
-                  className="sticky top-0 left-0 z-20 border-b border-line-strong bg-canvas text-[13px] font-medium text-fg-secondary"
+                  className="sticky left-0 z-20 border-b border-line-strong bg-canvas text-[13px] font-medium text-fg-secondary"
                 >
-                  반
+                  {pick ? '날' : '반'}
                 </th>
-                {(weekly ? days : []).map((d) => (
+                {PERIODS.map((n) => (
                   <th
-                    key={d.date}
-                    scope="colgroup"
-                    colSpan={PERIODS.length}
-                    className="sticky top-0 z-10 h-8 border-l border-line-strong bg-canvas text-[13px] font-medium"
+                    key={n}
+                    scope="col"
+                    className={cn(
+                      'h-9 border-b border-b-line-strong bg-canvas text-xs font-normal text-fg-secondary',
+                      n === 1 && 'border-l border-l-line-strong',
+                    )}
                   >
-                    {dayName(d.date)} {Number(d.date.slice(8))}
-                    {d.day_off && <span className="ml-2 font-normal text-fg-muted">수업 없음</span>}
+                    {n}교시
                   </th>
                 ))}
-                {!weekly && periodHeads}
               </tr>
-              {weekly && <tr>{periodHeads}</tr>}
             </thead>
             <tbody>
-              {rows.map((g) => (
-                <Fragment key={g.id}>
+              {lines.map((l, i) => (
+                <Fragment key={l.key}>
+                  {pick && (i === 0 || mondayOf(l.date) !== mondayOf(lines[i - 1]!.date)) && (
+                    <tr>
+                      <th
+                        scope="rowgroup"
+                        colSpan={1 + PERIODS.length}
+                        className="border-b border-line-strong bg-subtle px-3 py-1.5 text-left text-xs font-medium text-fg-secondary"
+                      >
+                        <span className="sticky left-3">{weekName(l.date)}</span>
+                      </th>
+                    </tr>
+                  )}
                   <tr>
                     <th
                       scope="row"
                       className={cn(
                         'sticky left-0 z-10 border-b border-line text-[13px] font-medium',
-                        g.id === marked ? 'bg-brand-50 text-brand-600' : 'bg-canvas',
+                        !pick && l.group === marked ? 'bg-brand-50 text-brand-600' : 'bg-canvas',
                       )}
                     >
-                      {g.code}
+                      {l.head}
                     </th>
-                    {days.flatMap((d) =>
-                      PERIODS.map((n) => {
-                        const ref = { date: d.date, period_number: n, group_id: g.id }
-                        const cell = findCell(board, ref)
-                        const state = stateOf(ref)
-                        return (
-                          <td
-                            key={refKey(ref)}
-                            className={cn(
-                              'border-b border-line p-0',
-                              n === 1 && 'border-l border-l-line-strong',
-                            )}
-                          >
-                            <CellButton
-                              board={board}
-                              cell={cell}
-                              cellRef={ref}
-                              changes={changes}
-                              tip={
-                                state.look
-                                  ? state.reason
-                                  : cell && cellTip(index, { ...cell, date: d.date }, label(ref))
-                              }
-                              label={label(ref)}
-                              weekly={weekly}
-                              dayOff={d.day_off}
-                              state={state}
-                              onClick={onCell}
-                            />
-                          </td>
-                        )
-                      }),
-                    )}
-                  </tr>
-                  {pick?.cell.group_id === g.id && (
-                    <tr>
-                      <td
-                        colSpan={1 + days.length * PERIODS.length}
-                        className="border-b border-line-strong bg-brand-50 p-0"
-                      >
-                        <div className="sticky left-0 w-[100cqw]">
-                          <PickBar
-                            key={refKey(pick.cell)}
-                            pick={pick}
-                            swap={swap}
-                            actions={actionsFor(pick.cell)}
-                            anyHere={days.some((d) => openCells(d.date) > 0)}
-                            onChange={(values) => setPick({ ...pick, ...values })}
-                            onClose={clear}
+                    {PERIODS.map((n) => {
+                      const ref = { date: l.date, period_number: n, group_id: l.group }
+                      const cell = findCell(grid, ref)
+                      const state = stateOf(ref)
+                      return (
+                        <td
+                          key={n}
+                          className={cn(
+                            'border-b border-line',
+                            pick ? 'p-0.5' : 'p-0',
+                            n === 1 && 'border-l border-l-line-strong',
+                          )}
+                        >
+                          <CellButton
+                            board={grid}
+                            cell={cell}
+                            cellRef={ref}
+                            changes={changes}
+                            tip={
+                              state.look
+                                ? state.reason
+                                : cell && cellTip(index, { ...cell, date: l.date }, label(ref))
+                            }
+                            label={label(ref)}
+                            small={!!pick}
+                            dayOff={l.dayOff}
+                            state={state}
+                            onClick={onCell}
                           />
-                        </div>
-                      </td>
-                    </tr>
-                  )}
+                        </td>
+                      )
+                    })}
+                  </tr>
                 </Fragment>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {!weekly && days[0]?.day_off && (
+      {pick && swap.failed && (
+        <p role="alert" className="text-sm text-cancel-fg">
+          일부 주의 시간표를 불러오지 못했어요.
+        </p>
+      )}
+      {pick && swap.movable && pick.ahead < MAX_AHEAD && (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="self-start"
+          onClick={() => setPick({ ...pick, ahead: pick.ahead + 1 })}
+        >
+          한 주 더 보기
+        </Button>
+      )}
+      {!pick && lines[0]?.dayOff && (
         <p className="text-sm text-fg-secondary">수업이 없는 날이에요.</p>
       )}
       {anyChange && <p className="text-xs text-fg-muted">노란 칸은 바뀐 수업이에요.</p>}
@@ -469,10 +448,23 @@ const DIALOGS = {
   cancel: CancelDialog,
   edit: EditDialog,
 }
+type Line = { key: string; head: string; date: string; group: number; dayOff: boolean }
+/** 고른 수업의 주 뒤로 볼 수 있는 가장 많은 주 */
+const MAX_AHEAD = 4
+
+/** 이번 주, 다음 주, 12월 14일 주 */
+function weekName(date: string) {
+  const week = mondayOf(date)
+  const now = mondayOf(today())
+  if (week === now) return '이번 주'
+  if (week === addDays(now, 7)) return '다음 주'
+  return `${Number(week.slice(5, 7))}월 ${Number(week.slice(8))}일 주`
+}
+
 type CellState = {
   look?: 'source' | 'target' | 'mate' | 'open' | 'dim'
-  /** 함께 바뀌는 다른 반 수 */
-  more?: number
+  /** 맞바꾸기 말고 다른 방법이면 그 이름 */
+  note?: string
   /** 바꿀 수 없는 이유 */
   reason?: string
 }
@@ -495,7 +487,7 @@ function CellButton({
   changes,
   tip,
   label,
-  weekly,
+  small,
   dayOff,
   state,
   onClick,
@@ -506,12 +498,12 @@ function CellButton({
   changes: Map<number, ChangeRead>
   tip: string | undefined
   label: string
-  weekly: boolean
+  small: boolean
   dayOff: boolean
   state: CellState
   onClick: (ref: CellRef) => void
 }) {
-  const { look, more } = state
+  const { look, note } = state
   const mark = cell && markOf(cell, changes)
   const lesson = hasLesson(cell)
   const subject = board.subjects.find((s) => s.id === cell?.subject_id)?.name ?? ''
@@ -532,15 +524,18 @@ function CellButton({
       type="button"
       disabled={dayOff}
       data-tip={tip && kind && !look ? `${tip}\n${TIP[kind]}` : tip}
+      data-look={look}
       aria-pressed={look === 'source' || look === 'target'}
-      aria-label={`${label} ${text || '빈 칸'} ${lesson ? teachers.join(', ') : ''}${kind ? ` · ${kind}` : ''}${more ? ` · 다른 ${more}반도 함께` : ''}`}
+      aria-label={`${label} ${text || '빈 칸'} ${lesson ? teachers.join(', ') : ''}${kind ? ` · ${kind}` : ''}${note ? ` · ${note}` : ''}`}
       onClick={() => onClick(cellRef)}
       className={cn(
         'flex w-full flex-col justify-center overflow-hidden text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500',
-        weekly ? 'h-14 px-1 text-[11px]' : 'h-16 px-2.5 text-[13px]',
+        small
+          ? 'h-[60px] rounded-cell px-2.5 text-[13px] leading-[1.35]'
+          : 'h-16 px-2.5 text-[13px]',
         look === 'source'
           ? 'bg-fg text-white'
-          : look === 'target' || look === 'mate'
+          : look === 'target' || look === 'mate' || (look === 'open' && !note)
             ? 'bg-brand-50'
             : mark
               ? 'bg-changed-bg'
@@ -548,8 +543,8 @@ function CellButton({
                 ? 'bg-subtle'
                 : 'hover:bg-subtle',
         mark && look !== 'source' && 'inset-shadow-[2px_0_0_var(--color-changed)]',
+        look === 'mate' && 'outline-1 -outline-offset-1 outline-brand-500',
         look === 'target' && 'outline-2 -outline-offset-2 outline-brand-500',
-        look === 'open' && 'outline-1 -outline-offset-3 outline-brand-500 outline-dashed',
         look === 'dim' && 'opacity-40',
       )}
     >
@@ -563,16 +558,12 @@ function CellButton({
       </span>
       {cell && (lesson || cell.locked) && (
         <span
-          className={cn(
-            'w-full truncate',
-            look !== 'source' && 'text-fg-secondary',
-            weekly ? 'text-[10px]' : 'text-xs',
-          )}
+          className={cn('w-full truncate', look !== 'source' && 'text-fg-secondary', 'text-xs')}
         >
           {[lesson && teachers.join(', '), cell.locked && '고정'].filter(Boolean).join(' · ')}
         </span>
       )}
-      {!!more && <span className="text-[10px] text-brand-600">+{more}반 함께</span>}
+      {note && <span className="text-[10px] text-brand-600">{note}</span>}
     </button>
   )
 }
