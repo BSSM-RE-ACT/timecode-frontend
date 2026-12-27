@@ -32,18 +32,18 @@
     },
     {
       "number": 5,
-      "start_time": "13:30",
-      "end_time": "14:20"
+      "start_time": "13:20",
+      "end_time": "14:10"
     },
     {
       "number": 6,
-      "start_time": "14:30",
-      "end_time": "15:20"
+      "start_time": "14:20",
+      "end_time": "15:10"
     },
     {
       "number": 7,
-      "start_time": "15:30",
-      "end_time": "16:20"
+      "start_time": "15:20",
+      "end_time": "16:10"
     }
   ],
   "groups": [

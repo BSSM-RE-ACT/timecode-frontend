@@ -15,7 +15,14 @@ import {
 import { FieldInput } from './ResourcePage'
 import { Badge, FormDialog, QueryGate, RowButton, Table, inputClass } from './ui'
 import { useToast } from './useToast'
-import { MAX_PERIOD, checkPeriods, currentTerm, termOn, type PeriodTime } from './validate'
+import {
+  MAX_PERIOD,
+  checkPeriods,
+  currentTerm,
+  termOn,
+  withBreaks,
+  type PeriodTime,
+} from './validate'
 
 const SET_NAMES = ['기본', '단축', '시험'] as const
 const mono = 'font-mono text-[13px] text-fg-secondary'
@@ -130,8 +137,8 @@ function PeriodSets({ terms, sets, onDone }: PeriodSetsProps) {
           </div>
           <Table
             label={`${name} 교시표`}
-            rows={[...(set?.periods ?? [])].sort((a, b) => a.number - b.number)}
-            rowKey={(p) => p.number}
+            rows={withBreaks(set?.periods ?? [])}
+            rowKey={(p) => p.name ?? p.number}
             empty={`${term.code} 학기의 ${name} 교시표가 없어요.`}
             columns={[
               {
@@ -139,8 +146,8 @@ function PeriodSets({ terms, sets, onDone }: PeriodSetsProps) {
                 className: mono,
                 render: (p) => (
                   <>
-                    {p.number}
-                    {blockOf(p.number) && (
+                    {p.name ? <span className="font-sans">{p.name}</span> : p.number}
+                    {!p.name && blockOf(p.number) && (
                       <span className="ml-2 font-sans text-xs text-fg-muted">
                         {periodName(p.number)}
                       </span>

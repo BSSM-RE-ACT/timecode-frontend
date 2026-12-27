@@ -10,6 +10,7 @@ import {
   CompareTeacherTable,
   type CompareKind,
 } from '../components/CompareTables'
+import { SwapIcon } from '../components/SwapIcon'
 import { StateMessage } from '../components/StateMessage'
 import type { StudentLayoutContext } from '../components/StudentLayout'
 import { TimetableStatus } from '../components/WeeklyQueryStatus'
@@ -272,7 +273,7 @@ export function ComparePage() {
             시간표 비교
           </h1>
           <Link
-            to={`${back}?${new URLSearchParams({ week })}`}
+            to={`${back}?${new URLSearchParams({ week, ...(typeof a === 'number' && { id: String(a) }) })}`}
             className="order-first -ml-3 flex size-11 items-center justify-center rounded-md hover:bg-subtle md:hidden"
           >
             <span className="sr-only">시간표로 돌아가기</span>
@@ -299,7 +300,7 @@ export function ComparePage() {
             onClick={() => choose({ a: String(b), b: String(a) })}
             className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-base text-fg-secondary hover:bg-subtle disabled:cursor-default disabled:opacity-50 md:size-9"
           >
-            <span aria-hidden="true">⇄</span>
+            <SwapIcon />
           </button>
           <TargetSelect
             label={labels.b}

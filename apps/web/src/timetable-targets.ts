@@ -3,10 +3,15 @@ type Teacher = NamedTarget & { subjects: string[] }
 type Room = NamedTarget & { is_special: boolean }
 type Group = NamedTarget & { code: string; type: string; grade: number | null }
 
-export type TargetOption = NamedTarget & { groups: string[]; subtitle?: string }
+export type TargetOption = NamedTarget & { groups: string[]; subtitle?: string; short?: string }
 
 export const targetLabels = {
-  groups: { name: '학급' },
+  groups: {
+    name: '학급',
+    search: '학급 검색',
+    empty: '등록된 학급이 없어요.',
+    countUnit: '반',
+  },
   teachers: {
     name: '선생님',
     search: '이름·과목 검색',
@@ -97,6 +102,13 @@ export async function fetchClassGroups(signal: AbortSignal): Promise<Group[]> {
   }
   return groups.filter(({ type }) => type === 'class')
 }
+
+export const classOption = ({ id, name, grade }: Group): TargetOption => ({
+  id,
+  name,
+  groups: [grade ? `${grade}학년` : '기타'],
+  short: name.replace(/^\d+학년 /, ''),
+})
 
 export async function fetchTargets(
   target: PickerTarget,

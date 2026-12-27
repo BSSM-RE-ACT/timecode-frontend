@@ -65,3 +65,20 @@ export function currentTerm<T extends { start_date: string; end_date: string }>(
 ): T | undefined {
   return termOn(terms, todaySeoul()) ?? terms.at(-1)
 }
+
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+
+/** 교시 사이가 30분 이상 비면 식사 시간 줄을 넣는다. 정규 교시 사이는 점심, 방과후 사이는 석식 */
+export function withBreaks(periods: readonly PeriodTime[]): (PeriodTime & { name?: string })[] {
+  return [...periods]
+    .sort((a, b) => a.number - b.number)
+    .flatMap((period, index, sorted) => {
+      const next = sorted[index + 1]
+      if (next?.number !== period.number + 1) return [period]
+      if (minutes(next.start_time) - minutes(period.end_time) < 30) return [period]
+      const name = next.number <= 7 ? '점심' : period.number >= 8 ? '석식' : null
+      if (!name) return [period]
+      const gap = { number: period.number, start_time: period.end_time, end_time: next.start_time }
+      return [period, { ...gap, name }]
+    })
+}

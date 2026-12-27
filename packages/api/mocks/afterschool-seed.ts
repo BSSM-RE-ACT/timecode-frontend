@@ -6,10 +6,10 @@ import sample from './data/sample-timetable.json'
 type NamedItem = { id: number; name: string }
 
 export const AFTERSCHOOL_PERIODS = [
-  { number: 8, start_time: '16:40', end_time: '17:30' },
-  { number: 9, start_time: '17:40', end_time: '18:30' },
-  { number: 10, start_time: '19:20', end_time: '20:10' },
-  { number: 11, start_time: '20:20', end_time: '21:10' },
+  { number: 8, start_time: '16:30', end_time: '17:20' },
+  { number: 9, start_time: '17:20', end_time: '18:10' },
+  { number: 10, start_time: '19:00', end_time: '19:50' },
+  { number: 11, start_time: '19:50', end_time: '20:40' },
 ]
 
 const teacher = (index: number): NamedItem[] => {

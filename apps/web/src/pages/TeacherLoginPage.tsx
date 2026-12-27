@@ -9,6 +9,11 @@ const ERROR_TEXT: Record<string, string> = {
   not_in_roster: '교직원 명단에 없는 계정이에요. 교무부에 문의해 주세요.',
   domain: '@bssm.hs.kr 학교 계정으로만 로그인할 수 있어요.',
 }
+const BENEFITS = [
+  ['내 수업', '이번 주 수업과 공강을 한 화면에'],
+  ['빈 시간 찾기', '교시마다 공강인 선생님과 빈 특별실'],
+  ['바뀐 수업', '내 수업이 바뀌면 바로 표시'],
+]
 const LOGIN_FAILED = '로그인하지 못했어요. 다시 시도해 주세요.'
 
 /** 교직원 로그인 (TCF-39). 로그인한 뒤에는 내 계정과 로그아웃을 보여준다. */
@@ -28,11 +33,24 @@ export function TeacherLoginPage() {
       : null
 
   return (
-    <Panel title="교사 로그인">
+    <Panel title="선생님 로그인">
       <p className="text-sm leading-[1.5] text-fg-secondary">
         교직원 명단에 있는 학교 구글 계정만 로그인할 수 있어요. 학생은 로그인 없이 시간표를 볼 수
         있어요.
       </p>
+      <ul className="flex flex-col gap-2">
+        {BENEFITS.map(([name, text]) => (
+          <li key={name} className="rounded-lg bg-subtle px-3.5 py-3">
+            <p className="text-sm leading-[1.5] font-medium">{name}</p>
+            <p className="text-xs leading-[1.4] text-fg-secondary">{text}</p>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <AlertBanner tone="error" label="오류">
+          {error}
+        </AlertBanner>
+      )}
       <Button
         variant="secondary"
         className="h-11 w-full gap-2.5"
@@ -42,11 +60,6 @@ export function TeacherLoginPage() {
         <span className="text-fg-secondary">G</span>
         @bssm.hs.kr 계정으로 계속
       </Button>
-      {error && (
-        <AlertBanner tone="error" label="오류">
-          {error}
-        </AlertBanner>
-      )}
     </Panel>
   )
 }
@@ -65,6 +78,12 @@ function Account({ me }: { me: Me }) {
         className="flex min-h-11 items-center justify-center rounded-md bg-brand-500 px-4 text-sm font-medium text-surface hover:bg-brand-600"
       >
         내 수업 시간표
+      </Link>
+      <Link
+        to="/free"
+        className="flex min-h-11 items-center justify-center rounded-md border border-line-strong px-4 text-sm font-medium hover:bg-subtle"
+      >
+        빈 시간 찾기
       </Link>
       <Button
         variant="secondary"
