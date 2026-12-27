@@ -20,12 +20,14 @@ export function TipLayer() {
     document.addEventListener('mouseover', show)
     document.addEventListener('focusin', show)
     document.addEventListener('dragstart', hide)
+    document.addEventListener('click', hide, true)
     document.addEventListener('scroll', hide, true)
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('mouseover', show)
       document.removeEventListener('focusin', show)
       document.removeEventListener('dragstart', hide)
+      document.removeEventListener('click', hide, true)
       document.removeEventListener('scroll', hide, true)
       document.removeEventListener('keydown', onKey)
     }
