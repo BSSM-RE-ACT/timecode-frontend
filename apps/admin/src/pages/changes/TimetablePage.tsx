@@ -26,6 +26,7 @@ import { EditDialog } from './EditDialog'
 import { RangeDialog } from './RangeDialog'
 import { SubstituteDialog } from './SubstituteDialog'
 import { SwapDialog } from './SwapDialog'
+import { togetherWeek } from './together'
 
 type Open =
   | { kind: 'swap'; cell: CellRef; target?: CellRef }
@@ -71,10 +72,19 @@ export function TimetablePage() {
   const closeMenu = useCallback(() => setMenu(null), [])
   const [open, setOpen] = useState<Open | null>(null)
   const [moving, setMoving] = useState<CellRef | null>(null)
-  const checks = useMemo(
-    () => (board && index && moving ? checkWeek(board, index, moving) : null),
-    [board, index, moving],
-  )
+  const checks = useMemo(() => {
+    if (!board || !index || !moving) return null
+    const result = checkWeek(board, index, moving)
+    // 다른 반과 함께 바꾸면 되는 칸도 고를 수 있다. 어느 반인지는 창에서 보여 준다
+    const blocked = board.days.flatMap((d) =>
+      PERIODS.map((n) => ({ date: d.date, period_number: n, group_id: moving.group_id })).filter(
+        (at) => result.get(refKey(at))?.ok === false,
+      ),
+    )
+    for (const key of togetherWeek(board, index, [moving], blocked).keys())
+      result.set(key, { ok: true, kind: 'swap' })
+    return result
+  }, [board, index, moving])
 
   const lock = useLockToggle()
   const { undo } = useUndo()

@@ -35,8 +35,17 @@ export function lessonRun(board: BoardRead, ref: CellRef): CellRef[] {
 }
 
 /** sources 를 start 칸부터 차례로 놓을 자리 */
-const targetsOf = (sources: CellRef[], start: CellRef): CellRef[] =>
+export const targetsOf = (sources: CellRef[], start: CellRef): CellRef[] =>
   sources.map((_, i) => ({ ...start, period_number: start.period_number + i }))
+
+/** 이어진 수업을 start 부터 놓을 교시가 있는지. 되면 null, 안 되면 이유 */
+export function runFits(sources: CellRef[], start: CellRef): string | null {
+  const targets = targetsOf(sources, start)
+  if (targets.at(-1)!.period_number > LAST)
+    return `${sources.length}시간을 이어서 넣을 교시가 모자라요`
+  const mine = new Set(sources.map(refKey))
+  return targets.some((t) => mine.has(refKey(t))) ? '지금 있는 시간과 겹쳐요' : null
+}
 
 /**
  * 이어진 수업을 통째로 start 부터 놓을 수 있는지.
@@ -49,11 +58,9 @@ export function checkRun(
   start: CellRef,
   answers: (Map<string, SwapCheck> | undefined)[] = [],
 ): SwapCheck {
+  const unfit = runFits(sources, start)
+  if (unfit) return no(unfit)
   const targets = targetsOf(sources, start)
-  if (targets.at(-1)!.period_number > LAST)
-    return no(`${sources.length}시간을 이어서 넣을 교시가 모자라요`)
-  const mine = new Set(sources.map(refKey))
-  if (targets.some((t) => mine.has(refKey(t)))) return no('지금 있는 시간과 겹쳐요')
   const checks = sources.map(
     (s, i) => answers[i]?.get(refKey(targets[i]!)) ?? checkSwap(board, ix, s, targets[i]!),
   )

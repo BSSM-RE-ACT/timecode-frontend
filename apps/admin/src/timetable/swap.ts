@@ -25,7 +25,7 @@ const no = (reason: string): SwapCheck => ({ ok: false, reason })
 export function whyNotMovable(cell: BoardCell | undefined): string | null {
   if (cell?.status === 'event') return '행사가 있는 칸이에요'
   if (!hasLesson(cell)) return '옮길 수업이 없어요'
-  if (blockOf(cell.period_number)) return '방과후 강좌는 변경 등록의 방과후에서 바꿔 주세요'
+  if (blockOf(cell.period_number)) return '방과후 강좌는 시간표 변경의 방과후 탭에서 바꿔 주세요'
   if (cell.locked) return '고정된 칸이에요'
   if (cell.subject_id === null || cell.teacher_ids.length === 0)
     return '과목과 교사가 정해진 수업만 바꿀 수 있어요'
@@ -42,8 +42,14 @@ const sameLesson = (a: LessonRead, b: LessonRead) =>
   a.room_id === b.room_id &&
   sameTeachers(a, b)
 
-/** lesson을 at 칸에 넣었을 때 다른 반 수업과 겹치는 교사·교실 */
-function clash(board: BoardRead, ix: BoardIndex, lesson: LessonRead, at: CellRef): string | null {
+/** lesson을 at 칸에 넣었을 때 교사·교실이 겹치는 다른 반 수업들 */
+export function clashWith(
+  board: BoardRead,
+  ix: BoardIndex,
+  lesson: LessonRead,
+  at: CellRef,
+): { other: BoardCell; reason: string }[] {
+  const found = []
   for (const other of findDay(board, at.date)?.cells ?? []) {
     if (other.period_number !== at.period_number || other.group_id === at.group_id) continue
     if (!hasLesson(other) || sameLesson(lesson, other)) continue
@@ -51,9 +57,39 @@ function clash(board: BoardRead, ix: BoardIndex, lesson: LessonRead, at: CellRef
     const code = ix.groupCode(other.group_id)
     const teacher = lesson.teacher_ids.find((id) => other.teacher_ids.includes(id))
     if (teacher !== undefined)
-      return `${ix.teacherName(teacher)} 선생님이 ${slot}에 ${code} 수업이 있어요`
-    if (lesson.room_id !== null && lesson.room_id === other.room_id)
-      return `${ix.roomName(lesson.room_id)}에 ${slot} ${code} 수업이 있어요`
+      found.push({
+        other,
+        reason: `${ix.teacherName(teacher)} 선생님이 ${slot}에 ${code} 수업이 있어요`,
+      })
+    else if (lesson.room_id !== null && lesson.room_id === other.room_id)
+      found.push({
+        other,
+        reason: `${ix.roomName(lesson.room_id)}에 ${slot} ${code} 수업이 있어요`,
+      })
+  }
+  return found
+}
+
+/** 다른 반과 겹치는지는 빼고, 두 칸 자체를 맞바꿀 수 있는지. 되면 null, 안 되면 이유 */
+export function whyNotSwap(board: BoardRead, source: CellRef, target: CellRef): string | null {
+  if (sameRef(source, target)) return '같은 칸이에요'
+  if (source.group_id !== target.group_id) return '같은 학급 안에서만 바꿀 수 있어요'
+  if (blockOf(target.period_number)) return '정규 수업은 방과후 시간으로 옮길 수 없어요'
+  const a = findCell(board, source)
+  const blocked = whyNotMovable(a)
+  if (!a || blocked) return blocked ?? '옮길 수업이 없어요'
+
+  // 함께 바꾸는 반은 빈 칸 쪽이 source 가 되기도 해서 두 날을 다 본다
+  if ([source, target].some((r) => findDay(board, r.date)?.day_off !== false))
+    return '수업이 없는 날이에요'
+  const b = findCell(board, target)
+  if (b?.locked) return '고정된 칸이에요'
+  if (b?.status === 'event') return '행사가 있는 칸이에요'
+  if (hasLesson(b)) {
+    const reason = whyNotMovable(b)
+    if (reason) return reason
+    if (a.subject_id === b.subject_id && sameTeachers(a, b))
+      return '같은 수업이라 바꿔도 그대로예요'
   }
   return null
 }
@@ -64,27 +100,13 @@ export function checkSwap(
   source: CellRef,
   target: CellRef,
 ): SwapCheck {
-  if (sameRef(source, target)) return no('같은 칸이에요')
-  if (source.group_id !== target.group_id) return no('같은 학급 안에서만 바꿀 수 있어요')
-  if (blockOf(target.period_number)) return no('정규 수업은 방과후 시간으로 옮길 수 없어요')
-  const a = findCell(board, source)
-  const blocked = whyNotMovable(a)
-  if (!a || blocked) return no(blocked ?? '옮길 수업이 없어요')
-
-  const day = findDay(board, target.date)
-  if (!day || day.day_off) return no('수업이 없는 날이에요')
+  const blocked = whyNotSwap(board, source, target)
+  if (blocked) return no(blocked)
+  const a = findCell(board, source)!
   const b = findCell(board, target)
-  if (b?.locked) return no('고정된 칸이에요')
-  if (b?.status === 'event') return no('행사가 있는 칸이에요')
-  if (hasLesson(b)) {
-    const reason = whyNotMovable(b)
-    if (reason) return no(reason)
-    if (a.subject_id === b.subject_id && sameTeachers(a, b))
-      return no('같은 수업이라 바꿔도 그대로예요')
-  }
-
-  const problem = clash(board, ix, a, target) ?? (hasLesson(b) ? clash(board, ix, b, source) : null)
-  if (problem) return no(problem)
+  const problem =
+    clashWith(board, ix, a, target)[0] ?? (hasLesson(b) && clashWith(board, ix, b, source)[0])
+  if (problem) return no(problem.reason)
   return { ok: true, kind: hasLesson(b) ? 'swap' : 'move' }
 }
 
