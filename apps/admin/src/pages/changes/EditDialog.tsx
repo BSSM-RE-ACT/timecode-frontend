@@ -5,7 +5,7 @@ import { namesOf } from '../../schedule/names'
 import { findCell, findDay, sameRef } from '../../timetable/board'
 import { editChanges, lessonRun } from './cellChange'
 import { CheckLine } from './CheckLine'
-import { ChangeDialog, InfoRows, MemoInput, TogetherCheck } from './ChangeDialog'
+import { ChangeDialog, MemoInput, More, TogetherCheck } from './ChangeDialog'
 import { hasLesson } from './changeForm'
 import { Field, IdSelect } from './fields'
 import { periodRange } from './text'
@@ -62,7 +62,8 @@ export function EditDialog({ board, cell: ref, onClose }: Props) {
 
   return (
     <ChangeDialog
-      title={adding ? '수업추가' : '수업변경'}
+      title={adding ? '어떤 수업을 넣을까요?' : '무엇으로 바꿀까요?'}
+      lesson={`${names.group(ref.group_id)} ${shortDate(ref.date)} ${periodRange(sources)}${cell ? ` ${names.subject(cell.subject_id)} (${cell.teacher_ids.map(names.teacher).join(', ')})` : ''}`}
       onClose={onClose}
       onSubmit={save.run}
       disabled={save.disabled}
@@ -70,21 +71,6 @@ export function EditDialog({ board, cell: ref, onClose }: Props) {
       error={save.error}
       status={save.ready && <CheckLine {...save.validation} />}
     >
-      <InfoRows
-        rows={[
-          ['반', names.group(ref.group_id)],
-          ['일시', `${shortDate(ref.date)} ${periodRange(sources)}`],
-          ...(cell
-            ? ([
-                [
-                  '지금 수업',
-                  `${names.subject(cell.subject_id)} · ${cell.teacher_ids.map(names.teacher).join(', ')}`,
-                ],
-              ] as [string, string][])
-            : []),
-        ]}
-      />
-      <TogetherCheck count={run.length} checked={together} onChange={setTogether} />
       <Field label="과목">
         <IdSelect
           placeholder="과목 선택"
@@ -119,7 +105,10 @@ export function EditDialog({ board, cell: ref, onClose }: Props) {
           options={options(board.rooms, cell?.room_id, (c, id) => c.room_id === id)}
         />
       </Field>
-      <MemoInput value={memo} onChange={setMemo} />
+      <More>
+        <TogetherCheck count={run.length} checked={together} onChange={setTogether} />
+        <MemoInput value={memo} onChange={setMemo} />
+      </More>
     </ChangeDialog>
   )
 }

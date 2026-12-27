@@ -5,7 +5,7 @@ import { namesOf } from '../../schedule/names'
 import { findCell } from '../../timetable/board'
 import { lessonRun, substituteChanges } from './cellChange'
 import { CheckLine } from './CheckLine'
-import { ChangeDialog, InfoRows, MemoInput, TogetherCheck } from './ChangeDialog'
+import { ChangeDialog, MemoInput, More, TogetherCheck } from './ChangeDialog'
 import { Field, IdSelect } from './fields'
 import { periodRange } from './text'
 import { SubstituteList } from './SubstituteList'
@@ -13,7 +13,7 @@ import { useSaveChanges } from './useSaveChanges'
 
 type Props = { board: BoardRead; cell: CellRef; onClose: () => void }
 
-/** 결보강: 보강할 교사를 고르고 결강 사유를 적는다 */
+/** 보강: 대신 들어갈 교사를 고르고 저장한다 */
 export function SubstituteDialog({ board, cell: ref, onClose }: Props) {
   const run = lessonRun(board, ref)
   const [together, setTogether] = useState(true)
@@ -31,7 +31,8 @@ export function SubstituteDialog({ board, cell: ref, onClose }: Props) {
 
   return (
     <ChangeDialog
-      title="결보강"
+      title="누가 대신 들어갈까요?"
+      lesson={`${names.group(ref.group_id)} ${shortDate(ref.date)} ${periodRange(sources)} ${names.subject(cell.subject_id)} (${cell.teacher_ids.map(names.teacher).join(', ')})`}
       onClose={onClose}
       onSubmit={save.run}
       disabled={save.disabled}
@@ -39,24 +40,6 @@ export function SubstituteDialog({ board, cell: ref, onClose }: Props) {
       error={save.error}
       status={save.ready && <CheckLine {...save.validation} />}
     >
-      <InfoRows
-        rows={[
-          ['반', names.group(ref.group_id)],
-          ['일시', `${shortDate(ref.date)} ${periodRange(sources)}`],
-          [
-            '결강 수업',
-            `${names.subject(cell.subject_id)} · ${cell.teacher_ids.map(names.teacher).join(', ')}`,
-          ],
-        ]}
-      />
-      <TogetherCheck
-        count={run.length}
-        checked={together}
-        onChange={(v) => {
-          setTogether(v)
-          setTeacher(null)
-        }}
-      />
       {team && (
         <Field label="빠지는 교사">
           <IdSelect
@@ -75,7 +58,17 @@ export function SubstituteDialog({ board, cell: ref, onClose }: Props) {
         value={teacher}
         onChange={setTeacher}
       />
-      <MemoInput label="결강 사유" value={memo} onChange={setMemo} />
+      <More>
+        <TogetherCheck
+          count={run.length}
+          checked={together}
+          onChange={(v) => {
+            setTogether(v)
+            setTeacher(null)
+          }}
+        />
+        <MemoInput value={memo} onChange={setMemo} />
+      </More>
     </ChangeDialog>
   )
 }

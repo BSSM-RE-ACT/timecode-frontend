@@ -258,7 +258,7 @@ export function TeacherAbsencePage() {
             </p>
           )}
           <div className="flex max-w-xl flex-col gap-4">
-            <MemoInput label="결보강 사유" value={memo} onChange={setMemo} />
+            <MemoInput label="사유" value={memo} onChange={setMemo} />
             {save.ready && <CheckLine {...save.validation} />}
             {changes.length > MAX_CHANGES && (
               <p className="text-sm text-cancel-fg">
