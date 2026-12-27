@@ -9,6 +9,10 @@ import { rangeChanges, type RangeForm, type RangeScope } from './changeForm'
 import { Field, FieldGroup, IdSelect, inputClass, Segmented } from './fields'
 import { useSaveChanges } from './useSaveChanges'
 
+const TYPES: { value: RangeForm['type']; label: string }[] = [
+  { value: 'event', label: '행사' },
+  { value: 'cancel', label: '휴강' },
+]
 const SCOPES: { value: RangeScope; label: string }[] = [
   { value: 'group', label: '반' },
   { value: 'grade', label: '학년' },
@@ -16,23 +20,19 @@ const SCOPES: { value: RangeScope; label: string }[] = [
   { value: 'teacher', label: '교사' },
 ]
 
-type Props = {
-  board: BoardRead
-  /** 누른 칸에서 채운 값 */
-  initial: Pick<RangeForm, 'type' | 'date'> & Partial<RangeForm>
-  onClose: () => void
-}
+type Props = { board: BoardRead; date: string; onClose: () => void }
 
-/** 행사처리·휴강: 적용범위와 교시를 골라 한꺼번에 건다 */
-export function RangeDialog({ board, initial, onClose }: Props) {
+/** 행사나 휴강을 여러 반에 한꺼번에 건다 */
+export function RangeDialog({ board, date, onClose }: Props) {
   const [form, setForm] = useState<RangeForm>({
+    type: 'event',
+    date,
     scope: 'all',
     groupId: null,
     grade: null,
     teacherId: null,
     periods: [],
     allDay: false,
-    ...initial,
   })
   const [memo, setMemo] = useState('')
   const patch = (p: Partial<RangeForm>) => setForm((f) => ({ ...f, ...p }))
@@ -49,7 +49,7 @@ export function RangeDialog({ board, initial, onClose }: Props) {
   )
   return (
     <ChangeDialog
-      title={event ? '행사처리' : '휴강'}
+      title="여러 반 행사·휴강"
       onClose={onClose}
       onSubmit={save.run}
       disabled={save.disabled}
@@ -57,6 +57,7 @@ export function RangeDialog({ board, initial, onClose }: Props) {
       error={save.error}
       status={save.ready && <CheckLine {...save.validation} />}
     >
+      <Segmented options={TYPES} value={form.type} onChange={(type) => patch({ type })} />
       {event && (
         <MemoInput label="행사명" placeholder="예: 진로 특강" value={memo} onChange={setMemo} />
       )}
@@ -69,7 +70,7 @@ export function RangeDialog({ board, initial, onClose }: Props) {
           onChange={(e) => patch({ date: e.target.value })}
         />
       </Field>
-      <FieldGroup label="적용범위">
+      <FieldGroup label="대상">
         <Segmented options={SCOPES} value={form.scope} onChange={(scope) => patch({ scope })} />
       </FieldGroup>
       {form.scope === 'group' && (

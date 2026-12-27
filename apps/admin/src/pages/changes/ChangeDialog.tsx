@@ -3,6 +3,8 @@ import { Button, cn } from '@timecode/ui'
 
 type Props = {
   title: string
+  /** 지금 바꾸는 수업 한 줄 */
+  lesson?: string
   children: ReactNode
   submitLabel?: string
   disabled?: boolean
@@ -40,6 +42,7 @@ export function ChangeDialog(p: Props) {
         }}
       >
         <h2 className="text-[17px] leading-[1.4] font-bold tracking-[-0.01em]">{p.title}</h2>
+        {p.lesson && <p className="-mt-3 text-sm text-fg-secondary">{p.lesson}</p>}
         {p.children}
         <div className="sticky bottom-0 -mx-6 -mb-6 flex items-center gap-4 border-t border-line bg-surface px-6 py-4">
           <div className="min-w-0 flex-1">
@@ -63,20 +66,15 @@ export function ChangeDialog(p: Props) {
   )
 }
 
-/** 나이스 창처럼 항목 이름과 값을 줄로 늘어놓은 표 */
-export function InfoRows({ title, rows }: { title?: string; rows: [string, ReactNode][] }) {
+/** 자주 안 쓰는 선택지. 눌러야 펼쳐진다 */
+export function More({ children }: { children: ReactNode }) {
   return (
-    <section className="min-w-0 flex-1">
-      {title && <h3 className="mb-2 text-[13px] font-medium text-fg-muted">{title}</h3>}
-      <dl className="border-t border-line-strong text-sm">
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex min-h-11 items-center gap-3 border-b border-line py-1">
-            <dt className="w-16 shrink-0 text-[13px] text-fg-muted">{label}</dt>
-            <dd className="min-w-0 flex-1">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <details className="text-sm">
+      <summary className="w-fit cursor-pointer text-[13px] text-fg-muted hover:text-fg">
+        사유·옵션
+      </summary>
+      <div className="mt-4 flex flex-col gap-4">{children}</div>
+    </details>
   )
 }
 
@@ -99,7 +97,7 @@ export function TogetherCheck({
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
       />
-      이어진 {count}시간을 함께 바꾸기
+      이어진 {count}시간을 한 번에
     </label>
   )
 }

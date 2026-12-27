@@ -99,6 +99,10 @@ export function substituteChanges(
   }))
 }
 
+/** 휴강: 교시마다 1건 */
+export const cancelChanges = (sources: CellRef[]): ChangeCreate[] =>
+  sources.map((s) => ({ ...s, scope: 'group', type: 'cancel' }))
+
 export type LessonEdit = {
   subjectId: number | null
   teacherId: number | null

@@ -3,6 +3,7 @@ import type { BoardCell, BoardRead, ChangeRead } from '@timecode/api'
 import { indexBoard } from '../../timetable/board'
 import {
   brokenRun,
+  cancelChanges,
   checkRun,
   editChanges,
   lessonRun,
@@ -173,4 +174,10 @@ it('markOf·revertible 은 마지막에 걸린 변경을 따른다', () => {
   expect(markOf(c('event', [4]), changes)).toBe('행사')
   expect(revertible(c('changed', [1, 2]), changes)?.id).toBe(2)
   expect(revertible(c('event', [4]), changes)).toBeNull()
+})
+
+it('이어진 수업은 교시마다 휴강 1건씩 만든다', () => {
+  expect(cancelChanges(lessonRun(board(), at(MON, 3)))).toEqual(
+    [2, 3, 4].map((n) => ({ ...at(MON, n), scope: 'group', type: 'cancel' })),
+  )
 })

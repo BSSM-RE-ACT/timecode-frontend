@@ -6,6 +6,8 @@ import { query, request } from '../../schedule/http'
 import { hasLesson } from './changeForm'
 
 type FreeTeacher = FreeTeachersRead['periods'][number]['teachers'][number]
+/** 처음에 보여 주는 교사 수. 앞쪽이 가장 알맞은 교사다 */
+const FEW = 5
 type Slot = { date: string; period_number: number }
 
 /** 그 학년에서 같은 과목을 가르치는 교사들 */
@@ -36,6 +38,7 @@ export function SubstituteList({
   onChange: (id: number) => void
 }) {
   const [word, setWord] = useState('')
+  const [expanded, setExpanded] = useState(false)
   const free = useQueries({
     queries: slots.map(({ date, period_number }) => ({
       queryKey: ['admin', 'free-teachers', date, period_number],
@@ -58,25 +61,27 @@ export function SubstituteList({
     .filter((t) => lists.every((list) => list.some((x) => x.id === t.id)))
     .map((t) => ({ ...t, peer: Math.min(...peers.map((rank) => rank(t))) }))
     .sort((a, b) => b.peer - a.peer)
-  const shown = all.filter((t) => t.name.includes(word.trim()))
+  const found = all.filter((t) => t.name.includes(word.trim()))
+  const shown = expanded ? found : found.slice(0, FEW)
 
   return (
     <div className="flex flex-col gap-2">
-      <input
-        type="search"
-        aria-label="교사 찾기"
-        placeholder="교사 이름으로 찾기"
-        className="h-10 rounded-md border border-line-strong bg-surface px-3 text-sm"
-        value={word}
-        onChange={(e) => setWord(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-      />
+      {expanded && (
+        <input
+          type="search"
+          aria-label="교사 찾기"
+          placeholder="교사 이름으로 찾기"
+          className="h-10 rounded-md border border-line-strong bg-surface px-3 text-sm"
+          value={word}
+          onChange={(e) => setWord(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+        />
+      )}
       <div className="max-h-60 overflow-y-auto border-y border-line-strong">
         <table className="w-full text-left text-sm">
           <thead className="sticky top-0 bg-surface text-xs text-fg-muted">
             <tr>
               <th className="w-9" />
-              <th className="py-2 font-normal">구분</th>
               <th className="py-2 font-normal">교사</th>
               <th className="py-2 font-normal">과목</th>
               <th className="py-2 pr-2 text-right font-normal">그날 수업</th>
@@ -102,8 +107,10 @@ export function SubstituteList({
                     onChange={() => onChange(t.id)}
                   />
                 </td>
-                <td className="text-fg-secondary">{t.peer ? '같은 과목' : '공강'}</td>
-                <td>{t.name}</td>
+                <td>
+                  {t.name}
+                  {t.peer > 0 && <span className="ml-2 text-xs text-brand-600">같은 과목</span>}
+                </td>
                 <td className="max-w-32 truncate text-xs text-fg-muted">{t.subjects.join(', ')}</td>
                 <td className="pr-2 text-right text-xs text-fg-secondary">{t.day_hours}시간</td>
               </tr>
@@ -120,6 +127,15 @@ export function SubstituteList({
           </p>
         )}
       </div>
+      {!expanded && all.length > FEW && (
+        <button
+          type="button"
+          className="w-fit text-[13px] text-fg-muted hover:text-fg"
+          onClick={() => setExpanded(true)}
+        >
+          {all.length - FEW}명 더 보기
+        </button>
+      )}
     </div>
   )
 }

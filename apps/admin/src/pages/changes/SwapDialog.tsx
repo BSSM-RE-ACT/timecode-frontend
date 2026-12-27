@@ -13,27 +13,24 @@ import { classesOf, PERIODS, slotLabel } from '../../timetable/week'
 import { WeekNav } from '../../timetable/WeekNav'
 import { brokenRun, checkRun, lessonRun, runSteps } from './cellChange'
 import { CheckLine } from './CheckLine'
-import { ChangeDialog, InfoRows, MemoInput, TogetherCheck } from './ChangeDialog'
+import { ChangeDialog, MemoInput, More, TogetherCheck } from './ChangeDialog'
 import { hasLesson } from './changeForm'
-import { IdSelect } from './fields'
 import { periodRange } from './text'
 import { togetherSwap, togetherWeek } from './together'
 
 type Props = {
   board: BoardRead
   cell: CellRef
-  /** 수업이동으로 시간표에서 먼저 고른 칸 */
-  initialTarget?: CellRef
   onClose: () => void
 }
 
-/** 수업교체: 왼쪽이 대상시간표, 오른쪽이 교체시간표. 아래 주간표에서 바로 골라도 된다 */
-export function SwapDialog({ board, cell: ref, initialTarget, onClose }: Props) {
+/** 교체: 주간표에서 바꿀 시간을 누르고 저장한다. 빈 시간을 누르면 그리로 옮긴다 */
+export function SwapDialog({ board, cell: ref, onClose }: Props) {
   const run = lessonRun(board, ref)
   const [together, setTogether] = useState(true)
   const sources = useMemo(() => (together ? lessonRun(board, ref) : [ref]), [board, ref, together])
-  const [date, setDate] = useState(initialTarget?.date ?? ref.date)
-  const [period, setPeriod] = useState<number | null>(initialTarget?.period_number ?? null)
+  const [date, setDate] = useState(ref.date)
+  const [period, setPeriod] = useState<number | null>(null)
   /** 같은 교시를 함께 바꾸려고 직접 고른 다른 반 */
   const [extra, setExtra] = useState<number[]>([])
   const [memo, setMemo] = useState('')
@@ -124,7 +121,8 @@ export function SwapDialog({ board, cell: ref, initialTarget, onClose }: Props) 
   return (
     <ChangeDialog
       wide
-      title="수업교체"
+      title="어느 시간과 바꿀까요?"
+      lesson={`${code(ref.group_id)} ${shortDate(ref.date)} ${periodRange(sources)} ${text(ref)}`}
       onClose={onClose}
       onSubmit={() => steps && swap.mutate({ swaps: steps, memo: memo.trim() || null })}
       disabled={!steps || validation.isFetching || !validation.data?.ok}
@@ -132,100 +130,12 @@ export function SwapDialog({ board, cell: ref, initialTarget, onClose }: Props) 
       error={swap.error ? errorText(swap.error) : null}
       status={steps && <CheckLine {...validation} />}
     >
-      <div className="flex flex-col gap-5 sm:flex-row sm:gap-8">
-        <InfoRows
-          title="대상시간표"
-          rows={[
-            ['반', index?.groupCode(ref.group_id)],
-            ['일자', shortDate(ref.date)],
-            ['교시', periodRange(sources)],
-            ['과목정보', text(ref)],
-          ]}
-        />
-        <InfoRows
-          title="교체시간표"
-          rows={[
-            ['반', index?.groupCode(ref.group_id)],
-            [
-              '일자',
-              <input
-                key="date"
-                type="date"
-                required
-                aria-label="교체할 일자"
-                className="h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
-                value={date}
-                onChange={(e) => {
-                  if (!e.target.value) return
-                  setDate(e.target.value)
-                  setPeriod(null)
-                }}
-              />,
-            ],
-            [
-              '교시',
-              <span key="period" className="block [&_select]:h-9">
-                <IdSelect
-                  placeholder="교시 선택"
-                  value={period}
-                  disabled={!all || weekday(date) > 5}
-                  onChange={setPeriod}
-                  options={PERIODS.map((n) => {
-                    const c = check({ date, period_number: n, group_id: ref.group_id })
-                    return { value: n, label: `${n}교시`, disabled: !c?.ok }
-                  })}
-                />
-              </span>,
-            ],
-            ['과목정보', targets ? [...new Set(targets.map(text))].join(' / ') : '-'],
-          ]}
-        />
-      </div>
-      <TogetherCheck
-        count={run.length}
-        checked={together}
-        onChange={(v) => {
-          setTogether(v)
-          setPeriod(null)
-        }}
-      />
-
-      {others.length > 0 && (
-        <div role="group" aria-label="함께 바꿀 반" className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[13px] text-fg-muted">함께 바꿀 반</span>
-          {others.map((g) => {
-            const picked = extra.includes(g.id)
-            const needed = !picked && mates.includes(g.id)
-            return (
-              <button
-                key={g.id}
-                type="button"
-                aria-pressed={picked || needed}
-                disabled={needed}
-                title={needed ? '교사나 교실이 겹쳐서 꼭 함께 바꿔야 해요' : undefined}
-                className={cn(
-                  'h-8 rounded-md border px-2.5 text-[13px] font-medium',
-                  picked || needed
-                    ? 'border-fg bg-fg text-white'
-                    : 'border-line-strong text-fg-secondary hover:bg-subtle',
-                )}
-                onClick={() =>
-                  setExtra(picked ? extra.filter((id) => id !== g.id) : [...extra, g.id])
-                }
-              >
-                {g.code}
-              </button>
-            )
-          })}
-        </div>
-      )}
-
       <section className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[13px] text-fg-muted">
             {candidates.some((c) => c.isPending)
               ? '바꿀 수 있는 시간을 찾고 있어요…'
-              : '테두리가 있는 칸을 누르면 바로 골라져요. +가 붙은 칸은 그 반도 함께 바꿔요.'}
+              : '점선 칸을 추천해요. 다른 칸은 선생님이 겹치는 반도 함께 바꿔요.'}
           </p>
           <WeekNav
             week={week}
@@ -298,21 +208,16 @@ export function SwapDialog({ board, cell: ref, initialTarget, onClose }: Props) 
                               picked && 'outline-2 outline-brand-500',
                               !picked &&
                                 c?.ok &&
-                                'outline-1 outline-brand-500 outline-dashed hover:bg-brand-50',
+                                !codes &&
+                                'outline-1 outline-brand-500 outline-dashed',
+                              !picked && c?.ok && 'hover:bg-brand-50',
                               !mine && !picked && !c?.ok && 'opacity-40',
                             )}
                           >
                             {hasLesson(lesson) ? (
                               <>
-                                <span className="flex justify-between gap-1 font-medium">
-                                  <span className="truncate">
-                                    {index.subjectName(lesson.subject_id)}
-                                  </span>
-                                  {codes && (
-                                    <span className="shrink-0 text-[10px] text-brand-600">
-                                      +{more.length > 1 ? `${more.length}반` : codes}
-                                    </span>
-                                  )}
+                                <span className="truncate font-medium">
+                                  {index.subjectName(lesson.subject_id)}
                                 </span>
                                 <span className="truncate text-[11px]">
                                   {lesson.teacher_ids.map(index.teacherName).join(', ')}
@@ -339,6 +244,12 @@ export function SwapDialog({ board, cell: ref, initialTarget, onClose }: Props) 
         )}
       </section>
 
+      {ok && targets && (
+        <p className="text-sm font-medium">
+          {shortDate(ref.date)} {periodRange(sources)} {text(ref)} ↔ {shortDate(date)}{' '}
+          {periodRange(targets)} {[...new Set(targets.map(text))].join(' / ')}
+        </p>
+      )}
       {result && !result.ok && (
         <p role="alert" className="text-sm text-cancel-fg">
           {result.reason}
@@ -365,7 +276,52 @@ export function SwapDialog({ board, cell: ref, initialTarget, onClose }: Props) 
           교체할 시간은 {broken}시간 이어진 수업의 일부라 수업이 나뉘어요.
         </p>
       )}
-      <MemoInput value={memo} onChange={setMemo} />
+      <More>
+        <TogetherCheck
+          count={run.length}
+          checked={together}
+          onChange={(v) => {
+            setTogether(v)
+            setPeriod(null)
+          }}
+        />
+
+        {others.length > 0 && (
+          <div
+            role="group"
+            aria-label="함께 바꿀 반"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            <span className="mr-1 text-[13px] text-fg-muted">함께 바꿀 반</span>
+            {others.map((g) => {
+              const picked = extra.includes(g.id)
+              const needed = !picked && mates.includes(g.id)
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  aria-pressed={picked || needed}
+                  disabled={needed}
+                  title={needed ? '교사나 교실이 겹쳐서 꼭 함께 바꿔야 해요' : undefined}
+                  className={cn(
+                    'h-8 rounded-md border px-2.5 text-[13px] font-medium',
+                    picked || needed
+                      ? 'border-fg bg-fg text-white'
+                      : 'border-line-strong text-fg-secondary hover:bg-subtle',
+                  )}
+                  onClick={() =>
+                    setExtra(picked ? extra.filter((id) => id !== g.id) : [...extra, g.id])
+                  }
+                >
+                  {g.code}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        <MemoInput value={memo} onChange={setMemo} />
+      </More>
     </ChangeDialog>
   )
 }

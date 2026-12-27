@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import type { BoardCell, BoardRead, CellRef, ChangeRead } from '@timecode/api'
-import { AlertBanner, Button, cn } from '@timecode/ui'
+import { Button, cn } from '@timecode/ui'
 import { TABS } from '../../layout/nav'
 import { Page } from '../../layout/Page'
 import { addDays, dayName, mondayOf, nextSchoolDay, shortDate, weekday } from '../../schedule/dates'
@@ -15,10 +15,11 @@ import { useUndo } from '../../schedule/useUndo'
 import { cellTip, findCell, indexBoard, refKey, sameRef } from '../../timetable/board'
 import { Select } from '../../timetable/Select'
 import { LoadError, Skeleton } from '../../timetable/States'
-import { checkWeek, whyNotMovable, type SwapCheck } from '../../timetable/swap'
+import { whyNotMovable } from '../../timetable/swap'
 import { TipLayer } from '../../timetable/TipLayer'
 import { classesOf, PERIODS, slotLabel } from '../../timetable/week'
-import { lessonRun, markOf, revertible } from './cellChange'
+import { markOf, revertible } from './cellChange'
+import { CancelDialog } from './CancelDialog'
 import { CellMenu, type MenuItem } from './CellMenu'
 import { hasLesson } from './changeForm'
 import { dateParam } from './dateParam'
@@ -26,12 +27,8 @@ import { EditDialog } from './EditDialog'
 import { RangeDialog } from './RangeDialog'
 import { SubstituteDialog } from './SubstituteDialog'
 import { SwapDialog } from './SwapDialog'
-import { togetherWeek } from './together'
 
-type Open =
-  | { kind: 'swap'; cell: CellRef; target?: CellRef }
-  | { kind: 'substitute' | 'edit' | 'cancel'; cell: CellRef }
-  | { kind: 'event'; cell?: CellRef }
+type Open = { kind: 'swap' | 'substitute' | 'cancel' | 'edit'; cell: CellRef } | { kind: 'range' }
 
 /** 전체 시간표에서 칸을 누르고 메뉴를 골라 바꾼다. 나이스 전체시간표관리와 같은 순서 */
 export function TimetablePage() {
@@ -71,20 +68,6 @@ export function TimetablePage() {
   const [menu, setMenu] = useState<{ cell: CellRef; anchor: DOMRect } | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
   const [open, setOpen] = useState<Open | null>(null)
-  const [moving, setMoving] = useState<CellRef | null>(null)
-  const checks = useMemo(() => {
-    if (!board || !index || !moving) return null
-    const result = checkWeek(board, index, moving)
-    // 다른 반과 함께 바꾸면 되는 칸도 고를 수 있다. 어느 반인지는 창에서 보여 준다
-    const blocked = board.days.flatMap((d) =>
-      PERIODS.map((n) => ({ date: d.date, period_number: n, group_id: moving.group_id })).filter(
-        (at) => result.get(refKey(at))?.ok === false,
-      ),
-    )
-    for (const key of togetherWeek(board, index, [moving], blocked).keys())
-      result.set(key, { ok: true, kind: 'swap' })
-    return result
-  }, [board, index, moving])
 
   const lock = useLockToggle()
   const { undo } = useUndo()
@@ -93,10 +76,7 @@ export function TimetablePage() {
     () => showSnackbar('변경을 되돌렸어요', { label: '취소', run: () => undo.mutate(undefined) }),
   )
 
-  const go = (to: string) => {
-    setMoving(null)
-    set({ date: to })
-  }
+  const go = (to: string) => set({ date: to })
   /** 주말은 건너뛴다 */
   const step = (n: 1 | -1) => {
     if (weekly) return go(addDays(week, n * 7))
@@ -104,51 +84,42 @@ export function TimetablePage() {
     go(n < 0 && weekday(next) > 5 ? addDays(date, -3) : nextSchoolDay(next))
   }
 
+  /** 자주 쓰는 것만 먼저 보이고 나머지는 더보기에 둔다 */
   const itemsFor = (ref: CellRef): MenuItem[] => {
     if (!board) return []
     const cell = findCell(board, ref)
-    const lesson = hasLesson(cell)
-    const locked = cell?.locked ? '고정된 칸이에요. 고정을 먼저 풀어 주세요' : null
-    const fixed = locked ?? whyNotMovable(cell)
-    const last = cell && revertible(cell, changes)
-    const show = (kind: 'substitute' | 'edit' | 'cancel' | 'event') => () =>
-      setOpen({ kind, cell: ref })
-    const edits: MenuItem[] = lesson
+    const locking: MenuItem[] = cell
       ? [
-          { label: '수업교체', disabled: fixed, run: () => setOpen({ kind: 'swap', cell: ref }) },
-          { label: '수업이동', disabled: fixed, run: () => setMoving(ref) },
-          { label: '수업변경', disabled: locked, run: show('edit') },
-          { label: '결보강', disabled: locked, run: show('substitute') },
-          { label: '행사처리', disabled: locked, run: show('event') },
-          { label: '휴강', disabled: locked, run: show('cancel') },
+          {
+            label: cell.locked ? '고정 풀기' : '이 칸 고정',
+            more: !cell.locked,
+            disabled: lock.ready ? null : '고정 목록을 불러오는 중이에요',
+            run: () => lock.toggle.mutate({ date: ref.date, cell }),
+          },
         ]
-      : cell?.status === 'event'
-        ? []
-        : [{ label: '수업추가', disabled: locked, run: show('edit') }]
-    if (cell?.change_ids.length)
-      edits.push({
-        label: '변경 되돌리기',
-        disabled:
-          locked ?? (last ? null : '여러 칸에 걸린 변경이에요. 이력·경고에서 되돌려 주세요'),
-        run: () => last && revert.mutate(last),
-      })
-    if (cell)
-      edits.push({
-        label: cell.locked ? '고정 풀기' : '고정',
-        disabled: lock.ready ? null : '고정 목록을 불러오는 중이에요',
-        run: () => lock.toggle.mutate({ date: ref.date, cell }),
-      })
-    return edits
-  }
-
-  const onCell = (ref: CellRef, anchor: DOMRect) => {
-    if (!moving) return setMenu({ cell: ref, anchor })
-    if (sameRef(ref, moving)) return setMoving(null)
-    if (ref.group_id !== moving.group_id) return showSnackbar('같은 반의 칸으로만 옮길 수 있어요')
-    const check = checks?.get(refKey(ref))
-    if (check && !check.ok) return showSnackbar(check.reason)
-    setOpen({ kind: 'swap', cell: moving, target: ref })
-    setMoving(null)
+      : []
+    if (cell?.locked) return locking
+    const show = (kind: 'swap' | 'substitute' | 'cancel' | 'edit') => () =>
+      setOpen({ kind, cell: ref })
+    const last = cell && revertible(cell, changes)
+    const items: MenuItem[] = cell?.change_ids.length
+      ? [
+          {
+            label: '되돌리기',
+            disabled: last ? null : '여러 칸에 걸린 변경이에요. 이력·경고에서 되돌려 주세요',
+            run: () => last && revert.mutate(last),
+          },
+        ]
+      : []
+    if (hasLesson(cell))
+      items.push(
+        { label: '수업교체', disabled: whyNotMovable(cell), run: show('swap') },
+        { label: '결보강', run: show('substitute') },
+        { label: '휴강', run: show('cancel') },
+        { label: '수업변경 (과목·교실)', more: true, run: show('edit') },
+      )
+    else if (cell?.status !== 'event') items.push({ label: '수업추가', run: show('edit') })
+    return [...items, ...locking]
   }
 
   const classes = board ? classesOf(board) : []
@@ -164,7 +135,7 @@ export function TimetablePage() {
   return (
     <Page
       title="시간표 변경"
-      description="바꿀 칸을 누르고 메뉴에서 골라 주세요."
+      description="바꿀 수업을 눌러 주세요."
       tabs={TABS.changes}
       actions={<UndoButtons />}
     >
@@ -229,26 +200,11 @@ export function TimetablePage() {
           variant="secondary"
           className="ml-auto"
           disabled={!board}
-          onClick={() => setOpen({ kind: 'event' })}
+          onClick={() => setOpen({ kind: 'range' })}
         >
-          행사처리
+          여러 반 행사·휴강
         </Button>
       </div>
-
-      {moving && board && index && (
-        <AlertBanner
-          tone="info"
-          label="수업이동"
-          action={
-            <button type="button" className="hover:underline" onClick={() => setMoving(null)}>
-              취소
-            </button>
-          }
-        >
-          {label(moving)} {index.lessonText(findCell(board, moving) ?? null)} — 옮길 칸을 눌러
-          주세요. 점선 칸으로 옮길 수 있어요.
-        </AlertBanner>
-      )}
 
       {boardQuery.isError ? (
         <LoadError error={boardQuery.error} onRetry={() => boardQuery.refetch()} />
@@ -341,10 +297,8 @@ export function TimetablePage() {
                             label={label(ref)}
                             weekly={weekly}
                             dayOff={d.day_off}
-                            chosen={sameRef(moving, ref) || sameRef(menu?.cell ?? null, ref)}
-                            check={checks?.get(refKey(ref))}
-                            moving={!!moving}
-                            onClick={onCell}
+                            chosen={sameRef(menu?.cell ?? null, ref)}
+                            onClick={(cell, anchor) => setMenu({ cell, anchor })}
                           />
                         </td>
                       )
@@ -357,7 +311,7 @@ export function TimetablePage() {
         </div>
       )}
       <p className="text-xs text-fg-muted">
-        노란 칸은 기본 시간표에서 바뀐 칸이에요. (교) 교체·이동 · (보) 결보강 · (변) 수업변경 · (실)
+        노란 칸은 기본 시간표에서 바뀐 칸이에요. (교) 교체 · (보) 결보강 · (변) 수업변경 · (실)
         교실변경
       </p>
 
@@ -396,33 +350,17 @@ function OpenDialog({
 }) {
   // 저장하면 시간표를 새로 읽는데, 그 사이 창이 다른 내용으로 바뀌지 않게 연 때의 것을 쓴다
   const [opened] = useState(board)
-  if (open.kind === 'swap')
-    return (
-      <SwapDialog board={opened} cell={open.cell} initialTarget={open.target} onClose={onClose} />
-    )
-  if (open.kind === 'substitute')
-    return <SubstituteDialog board={opened} cell={open.cell} onClose={onClose} />
-  if (open.kind === 'edit') return <EditDialog board={opened} cell={open.cell} onClose={onClose} />
-  const { cell } = open
-  return (
-    <RangeDialog
-      board={opened}
-      initial={{
-        type: open.kind,
-        date: cell?.date ?? date,
-        ...(cell && {
-          scope: 'group',
-          groupId: cell.group_id,
-          grade: opened.groups.find((g) => g.id === cell.group_id)?.grade ?? null,
-          teacherId: findCell(opened, cell)?.teacher_ids[0] ?? null,
-          periods: lessonRun(opened, cell).map((r) => r.period_number),
-        }),
-      }}
-      onClose={onClose}
-    />
-  )
+  if (open.kind === 'range') return <RangeDialog board={opened} date={date} onClose={onClose} />
+  const Dialog = DIALOGS[open.kind]
+  return <Dialog board={opened} cell={open.cell} onClose={onClose} />
 }
 
+const DIALOGS = {
+  swap: SwapDialog,
+  substitute: SubstituteDialog,
+  cancel: CancelDialog,
+  edit: EditDialog,
+}
 const PREFIX = { 교체: '(교)', 결보강: '(보)', 변경: '(변)', 교실: '(실)' }
 
 function CellButton({
@@ -435,8 +373,6 @@ function CellButton({
   weekly,
   dayOff,
   chosen,
-  check,
-  moving,
   onClick,
 }: {
   board: BoardRead
@@ -448,8 +384,6 @@ function CellButton({
   weekly: boolean
   dayOff: boolean
   chosen: boolean
-  check: SwapCheck | undefined
-  moving: boolean
   onClick: (ref: CellRef, anchor: DOMRect) => void
 }) {
   const mark = cell && markOf(cell, changes)
@@ -472,16 +406,14 @@ function CellButton({
       type="button"
       disabled={dayOff}
       data-tip={tip}
-      aria-haspopup={moving ? undefined : 'menu'}
+      aria-haspopup="menu"
       aria-label={`${label} ${prefix}${text || '빈 칸'} ${lesson ? teachers.join(', ') : ''}`}
       onClick={(e) => onClick(cellRef, e.currentTarget.getBoundingClientRect())}
       className={cn(
         'flex w-full flex-col justify-center overflow-hidden text-left hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500',
         weekly ? 'h-12 px-1 text-[11px]' : 'h-16 px-2.5 text-[13px]',
-        chosen || check?.ok ? 'bg-brand-50' : mark ? 'bg-changed-bg' : dayOff && 'bg-subtle',
+        chosen ? 'bg-brand-50' : mark ? 'bg-changed-bg' : dayOff && 'bg-subtle',
         mark && 'inset-shadow-[2px_0_0_var(--color-changed)]',
-        check?.ok && 'outline-1 -outline-offset-2 outline-brand-500 outline-dashed',
-        moving && !chosen && !check?.ok && 'opacity-40',
         chosen && 'outline-2 -outline-offset-2 outline-brand-500',
       )}
     >
