@@ -78,10 +78,12 @@ export function WeekStats({
   title,
   hours,
   changed,
+  cancelled,
 }: {
   title: string
   hours: number
   changed: number
+  cancelled: number
 }) {
   return (
     <section className="hidden lg:block">
@@ -97,6 +99,12 @@ export function WeekStats({
           <dt className="text-xs text-fg-muted">변경</dt>
           <dd className={`font-mono text-xl font-medium ${changed ? 'text-changed-fg' : ''}`}>
             {changed}
+          </dd>
+        </div>
+        <div className={`flex-1 border-l border-line py-3 pl-4 ${cancelled ? 'bg-cancel-bg' : ''}`}>
+          <dt className="text-xs text-fg-muted">휴강</dt>
+          <dd className={`font-mono text-xl font-medium ${cancelled ? 'text-cancel-fg' : ''}`}>
+            {cancelled}
           </dd>
         </div>
       </dl>
@@ -138,7 +146,7 @@ export function ChangedLessons({
               {weekdayLabel(block.date)} {Number(block.date.slice(8))} · {periodLabel(block)}
             </p>
             {block.lessons.map(
-              ({ change, group }, index) =>
+              ({ change, group, status }, index) =>
                 change && (
                   <p
                     key={index}
@@ -152,7 +160,11 @@ export function ChangedLessons({
                         <span aria-hidden="true" className="text-fg-muted">
                           →
                         </span>
-                        <span className="font-medium">{change.to}</span>
+                        <span
+                          className={`font-medium ${status === 'cancelled' ? 'text-cancel-fg' : ''}`}
+                        >
+                          {change.to}
+                        </span>
                       </>
                     ) : (
                       <span className="font-medium">{change.to}</span>

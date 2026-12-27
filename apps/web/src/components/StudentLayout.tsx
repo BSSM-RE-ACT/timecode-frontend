@@ -6,7 +6,12 @@ import { ClassSettings } from './ClassSettings'
 import { MaintenanceBanner } from './MaintenanceBanner'
 import { StudentHeader } from './StudentHeader'
 import { BottomNavigation, WeeklyTabs } from './StudentNavigation'
-import { loadPreferences, savePreferences, type StudentPreferences } from '../student-preferences'
+import {
+  formatClass,
+  loadPreferences,
+  savePreferences,
+  type StudentPreferences,
+} from '../student-preferences'
 
 export type StudentLayoutContext = {
   preferences: StudentPreferences
@@ -21,6 +26,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/weekly/rooms': '교실 시간표',
   '/compare': '시간표 비교',
   '/ask': '시간표 물어보기',
+  '/free': '빈 시간 찾기',
   '/teacher/me': '내 수업 시간표',
   '/teacher/login': '교사 로그인',
 }
@@ -28,15 +34,22 @@ const PAGE_TITLES: Record<string, string> = {
 export function StudentLayout() {
   const [preferences, setPreferences] = useState(loadPreferences)
   const [isSettingsOpen, setSettingsOpen] = useState(false)
+  const [toast, setToast] = useState<{ text: string } | null>(null)
   const { pathname } = useLocation()
   const isWeekly = pathname.startsWith('/weekly')
-  const isWide = isWeekly || pathname === '/today' || pathname === '/compare'
+  const isWide = isWeekly || ['/today', '/compare', '/teacher/me', '/free'].includes(pathname)
   const unread = useUnreadChanges(preferences)
   const { hasUnread } = unread
 
   useEffect(() => {
     document.title = `${PAGE_TITLES[pathname] ?? '시간표'} · 타임코드`
   }, [pathname])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(null), 2500)
+    return () => clearTimeout(timer)
+  }, [toast])
 
   function openClassSettings() {
     setSettingsOpen(true)
@@ -50,6 +63,7 @@ export function StudentLayout() {
     setPreferences(next)
     savePreferences(next)
     closeClassSettings()
+    setToast({ text: `우리 반을 ${formatClass(next.selectedClass)}으로 저장했어요` })
   }
 
   const context: StudentLayoutContext = { preferences, openClassSettings, unread }
@@ -82,6 +96,17 @@ export function StudentLayout() {
       </main>
 
       <BottomNavigation hasUnread={hasUnread} onOpenSettings={openClassSettings} />
+
+      <div
+        role="status"
+        className="pointer-events-none fixed inset-x-5 bottom-[calc(80px+env(safe-area-inset-bottom))] z-20 flex justify-center md:bottom-6"
+      >
+        {toast && (
+          <p className="rounded-md bg-fg px-4 py-2.5 text-sm leading-[1.5] text-white shadow-lg">
+            {toast.text}
+          </p>
+        )}
+      </div>
 
       {isSettingsOpen && (
         <ClassSettings

@@ -79,9 +79,13 @@ export function StudentHeader({ selectedClass, hasUnread, onOpenSettings }: Prop
           </button>
           <NavLink
             to="/teacher/login"
-            className="flex min-h-11 items-center whitespace-nowrap text-[13px] text-fg-secondary md:text-sm"
+            aria-label={me.data ? '내 계정' : undefined}
+            className="flex min-h-11 items-center text-[13px] text-fg-secondary md:text-sm"
           >
-            {me.data ? '내 계정' : '교사 로그인'}
+            <span className="max-w-24 truncate">
+              {/* 명단에 없는 루트 관리자는 이름 자리에도 이메일이 온다 */}
+              {!me.data ? '교사 로그인' : me.data.name === me.data.email ? '내 계정' : me.data.name}
+            </span>
           </NavLink>
         </div>
       </div>

@@ -133,6 +133,15 @@ export function toSlots(lessons: GridLesson[]): Block[] {
   return [...toPeriodSlots(lessons), ...toAfterschoolBlocks(lessons)]
 }
 
+/** 정규 교시는 수업이 없어도(공강) 빈 칸으로 채운다. 방과후는 있을 때만 */
+export function daySlots(lessons: GridLesson[]): Block[] {
+  const slots = toSlots(lessons)
+  const free = Array.from({ length: 7 }, (_, index) => index + 1)
+    .filter((period) => !slots.some(({ start }) => start === period))
+    .map((period) => ({ start: period, end: period, lessons: [] }))
+  return [...slots, ...free].sort((a, b) => a.start - b.start)
+}
+
 /** 같은 교시에 수업이 여럿이면(합반) 한 칸에 함께 넣는다 */
 function toPeriodSlots(lessons: GridLesson[]): Block[] {
   const slots = new Map<number, Block>()
@@ -169,6 +178,9 @@ export function changedBlocks(days: GridDay[], lunchAfter: number | null): Chang
   )
 }
 
+export const isCancelled = ({ lessons }: Block) =>
+  lessons.every(({ status }) => status === 'cancelled')
+
 /** 실제로 하는 수업 시간 수. 합반은 한 시간으로 센다 */
 export function countHours(days: GridDay[]) {
   return days.reduce(
@@ -183,15 +195,17 @@ export function countHours(days: GridDay[]) {
 export function weekSummary(
   target: TimetableTarget,
   days: GridDay[],
+  /** 휴강까지 더한 수 */
   changed: number,
   isThisWeek: boolean,
+  cancelled = 0,
 ) {
   const changedText = `${isThisWeek ? '이번 주 ' : ''}바뀐 수업 ${changed}건`
   if (target === 'groups') return changedText
   const hours = countHours(days)
   return target === 'rooms'
     ? `빈 칸 = 사용 가능 · 주 ${hours}시간 사용`
-    : `주 ${hours}시간 · ${changedText}`
+    : `주 ${hours}시간 · ${changedText}${cancelled ? ` (휴강 ${cancelled}건)` : ''}`
 }
 
 /** 바뀐 수업을 풀어 쓴 문장. 조사가 틀리지 않도록 이름 뒤에는 정해진 말만 붙인다 */

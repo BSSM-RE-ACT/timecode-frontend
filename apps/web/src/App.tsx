@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { AlertBanner } from '@timecode/ui'
 import { OfflinePage } from './pages/OfflinePage'
+import { FreePage } from './pages/FreePage'
 import { MyLessonsPage } from './pages/MyLessonsPage'
 import { Navigate, Route, Routes } from 'react-router'
 import { StudentLayout } from './components/StudentLayout'
@@ -47,6 +48,7 @@ export function App() {
           <Route path="today" element={<StudentPage view="today" />} />
           <Route path="compare" element={<ComparePage />} />
           <Route path="ask" element={<AskPage />} />
+          <Route path="free" element={<FreePage />} />
           <Route path="teacher/me" element={<MyLessonsPage />} />
           <Route path="teacher/login" element={<TeacherLoginPage />} />
         </Route>

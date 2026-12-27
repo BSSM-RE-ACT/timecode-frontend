@@ -16,6 +16,16 @@ export function StudentPage({ view }: Props) {
     return <WeeklyTargetPage key={view} target={view} />
   }
 
+  if (view === 'weekly') {
+    return (
+      <WeeklyClassPage
+        selectedClass={selectedClass}
+        onOpenSettings={openClassSettings}
+        unread={unread}
+      />
+    )
+  }
+
   if (!selectedClass) {
     return (
       <section className="mt-4 flex min-h-[420px] flex-col items-center justify-center gap-3 rounded-xl border border-line bg-surface p-5 text-center md:mt-0">
@@ -32,16 +42,6 @@ export function StudentPage({ view }: Props) {
           반 고르기
         </Button>
       </section>
-    )
-  }
-
-  if (view === 'weekly') {
-    return (
-      <WeeklyClassPage
-        selectedClass={selectedClass}
-        onOpenSettings={openClassSettings}
-        unread={unread}
-      />
     )
   }
 

@@ -77,20 +77,27 @@ export function RoomsPage() {
             </p>
           ) : (
             <div className="overflow-x-auto border-t border-line">
-              <table
-                className={cn(
-                  'w-full table-fixed border-separate border-spacing-0',
-                  periods.length > 7 ? 'min-w-[1440px]' : 'min-w-[1140px]',
-                )}
-              >
+              <table className="w-full min-w-[1140px] table-fixed border-separate border-spacing-0">
                 <colgroup>
                   <col className="w-[100px]" />
                 </colgroup>
                 <thead>
                   <tr>
-                    <th className="sticky left-0 z-10 border-b border-line bg-canvas">
+                    <th rowSpan={2} className="sticky left-0 z-10 border-b border-line bg-canvas">
                       <span className="sr-only">특별실</span>
                     </th>
+                    {board.days.map((d) => (
+                      <th
+                        key={d.date}
+                        scope="colgroup"
+                        colSpan={periods.length}
+                        className="h-7 border-l border-l-line-strong px-1.5 text-left text-xs font-medium text-fg"
+                      >
+                        {dayName(d.date)} {Number(d.date.slice(8))}
+                      </th>
+                    ))}
+                  </tr>
+                  <tr>
                     {board.days.flatMap((d) =>
                       periods.map((n) => (
                         <th
@@ -98,12 +105,12 @@ export function RoomsPage() {
                           scope="col"
                           aria-label={slotLabel(d.date, n)}
                           className={cn(
-                            'h-7 border-b border-line px-1 text-left font-mono text-[11px] font-normal whitespace-nowrap',
-                            n === 1 ? 'border-l border-l-line-strong text-fg' : 'text-fg-muted',
+                            'h-6 border-b border-line text-center font-mono text-[11px] font-normal whitespace-nowrap text-fg-muted',
+                            n === 1 && 'border-l border-l-line-strong',
                             d.date === date && n === period && 'font-medium text-brand-500',
                           )}
                         >
-                          {n === 1 ? `${dayName(d.date)} 1` : shortPeriod(n)}
+                          {shortPeriod(n)}
                         </th>
                       )),
                     )}
@@ -138,7 +145,7 @@ export function RoomsPage() {
                                   list.map((c) => cellTip(index, c, slot)).join('\n') || undefined
                                 }
                                 className={cn(
-                                  'h-[45px] border-b border-line px-0.5 text-center font-mono text-[11px] text-fg',
+                                  'h-[45px] border-b border-line p-0 text-center font-mono text-[11px] text-fg',
                                   n === 1 && !changed && 'border-l border-l-line-strong',
                                   list.length > 0 && 'bg-subtle',
                                   changed && 'border-l-2 border-l-changed bg-changed-bg',
@@ -148,7 +155,9 @@ export function RoomsPage() {
                                 {list[0] && (
                                   <span
                                     className={cn(
-                                      blockOf(n) && 'line-clamp-2 leading-[1.15] break-all',
+                                      blockOf(n)
+                                        ? 'line-clamp-2 leading-[1.15] break-all'
+                                        : 'whitespace-nowrap',
                                     )}
                                   >
                                     {index.groupCode(list[0].group_id)}

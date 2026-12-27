@@ -8,6 +8,7 @@ import {
   changedBlocks,
   countHours,
   findLunch,
+  isCancelled,
   nowLessons,
   periodLabel,
   visibleDays,
@@ -20,6 +21,7 @@ import { usePeriods, useWeekTimetable } from '../use-timetable'
 import type { UnreadChanges } from '../use-unread-changes'
 import { useWeek } from '../use-week'
 import { addDays } from '../weekly-date'
+import { CompareLink } from './CompareLink'
 import { LessonDetail } from './LessonDetail'
 import { StateMessage } from './StateMessage'
 import { ChangedLessons, NowBar, NowCard, WeekStats } from './WeeklyAside'
@@ -89,6 +91,7 @@ export function WeeklyTimetable({
   const lunch = findLunch(periods)
   const lunchAfter = lunch?.after ?? null
   const changed = days ? changedBlocks(days, lunchAfter) : []
+  const cancelled = changed.filter(isCancelled).length
   const nowInfo = isGroup && days ? nowLessons(days, periods, lunchAfter, now) : null
   const todayChanged = isGroup ? changed.filter(({ date }) => date === now.date) : []
   const changedTitle = isThisWeek ? '이번 주 바뀐 수업' : '바뀐 수업'
@@ -111,18 +114,13 @@ export function WeeklyTimetable({
                   isGroup && 'hidden md:block',
                 )}
               >
-                {weekSummary(target, days, changed.length, isThisWeek)}
+                {weekSummary(target, days, changed.length, isThisWeek, cancelled)}
               </p>
             )}
           </div>
           <div className="flex items-center gap-1 md:gap-2">
             {target !== 'rooms' && targetId !== null && (
-              <Link
-                to={`/compare?${new URLSearchParams({ type: target, a: String(targetId), week })}`}
-                className="flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 text-[13px] text-fg-secondary hover:bg-subtle md:min-h-8 md:border md:border-line-strong md:px-2.5"
-              >
-                <span aria-hidden="true">⇄</span> 비교
-              </Link>
+              <CompareLink kind={target} id={targetId} week={week} />
             )}
             <WeekNavigation week={week} currentWeek={currentWeek} onChange={setWeek} compact />
           </div>
@@ -177,7 +175,8 @@ export function WeeklyTimetable({
             <WeekStats
               title={isThisWeek ? '이번 주' : '이 주'}
               hours={countHours(days)}
-              changed={changed.length}
+              changed={changed.length - cancelled}
+              cancelled={cancelled}
             />
           )}
           <ChangedLessons blocks={changed} target={target} title={changedTitle} cells={changes} />

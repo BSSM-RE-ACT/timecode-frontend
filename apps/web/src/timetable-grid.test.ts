@@ -118,6 +118,7 @@ it('바뀐 수업은 묶은 칸으로 세고, 휴강은 수업 시간에서 뺀�
   expect(count).toBe(2)
   expect(weekSummary('groups', days, count, true)).toBe('이번 주 바뀐 수업 2건')
   expect(weekSummary('teachers', days, count, false)).toBe('주 3시간 · 바뀐 수업 2건')
+  expect(weekSummary('teachers', days, count, false, 1)).toBe('주 3시간 · 바뀐 수업 2건 (휴강 1건)')
   expect(weekSummary('rooms', days, count, true)).toBe('빈 칸 = 사용 가능 · 주 3시간 사용')
 })
 
