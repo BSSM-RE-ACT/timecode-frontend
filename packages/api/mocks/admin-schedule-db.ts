@@ -1,6 +1,7 @@
 import type {
   BoardCell,
   BoardRead,
+  CellRef,
   CellSwap,
   ChangeCreate,
   ChangeRead,
@@ -14,7 +15,13 @@ import type {
   LockRead,
   LogRead,
   PeriodSetRead,
+  SwapBatch,
+  SwapCandidates,
+  SwapStep,
+  SwapTarget,
+  VersionedCellRef,
 } from '../src/admin-schedule'
+import { EMPTY_CELL } from '../src/admin-schedule'
 import {
   AFTERSCHOOL_BLOCKS,
   blockOf,
@@ -78,6 +85,13 @@ const lesson = (l: SampleLesson): LessonRead => ({
 const hasLesson = (c: BoardCell | undefined): c is BoardCell =>
   !!c && (c.status === 'normal' || c.status === 'changed')
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+const place = ({ date, period_number, group_id }: CellRef): CellRef => ({
+  date,
+  period_number,
+  group_id,
+})
+const sameCell = (a: CellRef, b: CellRef) => same(place(a), place(b))
 
 const STALE = '다른 사람이 먼저 수정했습니다. 새로고침 후 다시 시도하세요'
 /** 과목·교사·교실이 모두 같으면 합반이라 한 수업으로 본다 (conflict.py _same_lesson) */
@@ -358,6 +372,7 @@ export class ScheduleDb {
             locked: false,
             change_ids: [],
             memo: null,
+            version: '',
           })
       }
     for (const course of this.courses)
@@ -380,6 +395,7 @@ export class ScheduleDb {
               locked: false,
               change_ids: [],
               memo: null,
+              version: '',
             })
       }
     const todays = this.changes
@@ -407,10 +423,18 @@ export class ScheduleDb {
           locked: false,
           change_ids: [],
           memo: null,
+          version: '',
         })
     }
     for (const c of todays) for (const cell of cells) if (matches(c, cell)) apply(cell, c)
-    for (const cell of cells) cell.locked = this.isLocked(date, cell)
+    const versions = new Map(todays.map((c) => [c.id, c.version]))
+    for (const cell of cells) {
+      cell.locked = this.isLocked(date, cell)
+      cell.version = [
+        ...(cell.base ? ['b1'] : []),
+        ...cell.change_ids.map((id) => `c${id}.${versions.get(id)}`),
+      ].join()
+    }
     return cells.sort((a, b) => a.group_id - b.group_id || a.period_number - b.period_number)
   }
 
@@ -620,13 +644,19 @@ export class ScheduleDb {
   }
 
   swap({ source, target, memo }: CellSwap) {
-    if (same(source, target)) throw new MockError(422, '같은 칸으로는 옮길 수 없습니다')
-    const find = (r: CellSwap['source']) =>
-      this.cells(r.date).find(
-        (c) => c.period_number === r.period_number && c.group_id === r.group_id,
-      )
-    const a = find(source)
-    const b = find(target)
+    return this.create(this.swapChanges(source, target, memo))
+  }
+
+  private cell(r: CellRef) {
+    return this.cells(r.date).find(
+      (c) => c.period_number === r.period_number && c.group_id === r.group_id,
+    )
+  }
+
+  private swapChanges(source: CellRef, target: CellRef, memo?: string | null): ChangeCreate[] {
+    if (sameCell(source, target)) throw new MockError(422, '같은 칸으로는 옮길 수 없습니다')
+    const a = this.cell(source)
+    const b = this.cell(target)
     if (!hasLesson(a)) throw new MockError(422, '옮길 수업이 없습니다')
     if (this.isOff(target.date))
       throw new MockError(422, '공휴일·방학이거나 학기 중이 아닌 날로는 옮길 수 없습니다')
@@ -638,18 +668,91 @@ export class ScheduleDb {
     const swap_pair_id = crypto.randomUUID()
     const common = { scope: 'group', swap_pair_id, memo } as const
     // 샘플 반은 홈교실 id 가 반 id 와 같다. 홈교실 수업은 옮긴 반의 홈교실을 쓴다
-    const move = (c: BoardCell, to: CellSwap['source']): ChangeCreate => ({
+    const move = (c: BoardCell, to: CellRef): ChangeCreate => ({
       ...common,
-      ...to,
+      ...place(to),
       type: 'swap',
       subject_id: c.subject_id,
       new_teacher_id: c.teacher_ids[0],
       room_id: c.room_id === c.group_id ? to.group_id : c.room_id,
     })
-    return this.create([
-      hasLesson(b) ? move(b, source) : { ...common, ...source, type: 'cancel' },
+    return [
+      hasLesson(b) ? move(b, source) : { ...common, ...place(source), type: 'cancel' },
       move(a, target),
-    ])
+    ]
+  }
+
+  /** 차례로 적용하고 마지막 결과만 검사한다 */
+  swapBatch({ swaps, memo }: SwapBatch) {
+    for (const ref of swaps.flatMap((s) => [s.source, s.target]))
+      if (ref.version !== this.versioned(ref).version) throw new MockError(409, STALE)
+    return this.transaction(() => {
+      this.begin()
+      const changes: ChangeRead[] = []
+      const issues = this.newIssues(
+        swaps.flatMap((s) => [s.source.date, s.target.date]),
+        () => {
+          for (const s of swaps)
+            for (const c of this.swapChanges(s.source, s.target, memo))
+              changes.push(this.insertChange(c))
+        },
+      )
+      this.reject(issues)
+      return { changes, warnings: issues }
+    })
+  }
+
+  private versioned(ref: CellRef): VersionedCellRef {
+    return { ...place(ref), version: this.cell(ref)?.version ?? EMPTY_CELL }
+  }
+
+  /** 저장해 보고 안 되면 그 이유. 상태는 그대로다 */
+  private whyNot(swaps: SwapStep[]): MockError | null {
+    try {
+      this.transaction(() => this.swapBatch({ swaps }), true)
+      return null
+    } catch (e) {
+      if (e instanceof MockError) return e
+      throw e
+    }
+  }
+
+  /** 연쇄 교체는 화면 확인용이라 같은 날 칸을 거치는 것만 찾는다 */
+  swapCandidates(ref: CellRef): SwapCandidates {
+    if (!hasLesson(this.cell(ref))) throw new MockError(422, '옮길 수업이 없습니다')
+    const source = this.versioned(ref)
+    const monday = mondayOf(ref.date)
+    const refs = [0, 1, 2, 3, 4]
+      .map((i) => addDays(monday, i))
+      .filter((date) => !this.isOff(date))
+      .flatMap((date) =>
+        this.periodsOf(date)
+          .filter((n) => !blockOf(n))
+          .map((n) => this.versioned({ date, period_number: n, group_id: ref.group_id })),
+      )
+      .filter((r) => !sameCell(r, source))
+    const targets: SwapTarget[] = []
+    const chains: SwapCandidates['chains'] = []
+    for (const target of refs) {
+      const error = this.whyNot([{ source, target }])
+      const swap = hasLesson(this.cell(target))
+      targets.push({
+        ...target,
+        kind: swap ? 'swap' : 'move',
+        ok: !error,
+        reason: error && (error.conflicts?.[0]?.message ?? error.message),
+      })
+      if (!swap || !error?.conflicts) continue
+      const steps = refs
+        .filter((via) => via.date === target.date && !sameCell(via, target))
+        .map((via) => [
+          { source: target, target: via },
+          { source, target },
+        ])
+        .find((x) => !this.whyNot(x))
+      if (steps) chains.push({ steps })
+    }
+    return { source, targets, chains }
   }
 
   update(id: number, patch: Partial<ChangeCreate> & { version: number }) {
@@ -898,7 +1001,8 @@ function matches(c: ChangeRead, cell: BoardCell) {
   if (c.period_number !== null && c.period_number !== cell.period_number) return false
   if (c.scope === 'all') return true
   if (c.scope === 'group') return c.group_id === cell.group_id
-  return !!cell.base?.teacher_ids.includes(c.teacher_id!)
+  // 학급 단위 변경까지 적용한 뒤의 담당 교사를 본다 (overlay.py)
+  return cell.teacher_ids.includes(c.teacher_id!)
 }
 
 function apply(cell: BoardCell, c: ChangeRead) {

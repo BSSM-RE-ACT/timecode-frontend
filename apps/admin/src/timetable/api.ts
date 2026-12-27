@@ -6,15 +6,17 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import type {
-  CellSwap,
+  CellRef,
   ChangeBatchRead,
   ChangeCreate,
   ChangeValidation,
   FreeRoomsRead,
   HoursRead,
+  SwapBatch,
+  SwapCandidates,
 } from '@timecode/api'
 import { addDays } from '../schedule/dates'
-import { ApiError, request } from '../schedule/http'
+import { ApiError, query, request } from '../schedule/http'
 
 /** 충돌이면 무엇이 겹치는지까지 보여 준다 */
 export function errorText(e: unknown) {
@@ -44,6 +46,25 @@ export function useWeekHours(week: string) {
   })
 }
 
+/** 바꿀 수 있는 칸과 2단계 연쇄 교체를 서버가 찾아 준다 */
+export function useCandidates(source: CellRef | null) {
+  return useQuery({
+    queryKey: ['admin', 'swap-candidates', source],
+    queryFn: () =>
+      request<SwapCandidates>(
+        'GET',
+        `/api/changes/swap-candidates${query({
+          date: source!.date,
+          period_number: source!.period_number,
+          group_id: source!.group_id,
+        })}`,
+      ),
+    enabled: source !== null,
+    staleTime: 0,
+    gcTime: 0,
+  })
+}
+
 /** 저장하지 않고 서버 규칙으로 충돌·경고만 확인한다 */
 export function useValidation(changes: ChangeCreate[] | null) {
   return useQuery({
@@ -59,7 +80,8 @@ export function useValidation(changes: ChangeCreate[] | null) {
 export function useSwap(onSuccess: (result: ChangeBatchRead) => void) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: CellSwap) => request<ChangeBatchRead>('POST', '/api/changes/swap', body),
+    mutationFn: (body: SwapBatch) =>
+      request<ChangeBatchRead>('POST', '/api/changes/swap-batch', body),
     onSuccess,
     // 409면 다른 사람이 먼저 바꿨을 수 있어 실패해도 다시 불러온다
     onSettled: () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' }),

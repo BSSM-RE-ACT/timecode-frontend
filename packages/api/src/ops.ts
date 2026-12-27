@@ -1,6 +1,6 @@
 /**
  * 운영 탭 API 타입 (super_admin 전용, 명세 6장 `/admin/ops/*`).
- * 백엔드 `app/api/routes/ops.py` 응답에 맞춘다. metrics·errors·수동 백업·복구 테스트는 아직 없다(TCB-40).
+ * 백엔드 `app/api/routes/ops.py` 응답에 맞춘다.
  */
 
 /** ISO 8601 시각 (시간대 포함) */

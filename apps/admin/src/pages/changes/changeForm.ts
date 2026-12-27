@@ -154,6 +154,7 @@ export function previewDay(cells: BoardCell[], changes: ChangeCreate[], date: st
       locked: false,
       change_ids: [],
       memo: null,
+      version: '',
     }))
   return [...cells, ...added].map((cell) =>
     todays.filter((c) => matches(c, cell)).reduce(apply, cell),

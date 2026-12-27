@@ -14,6 +14,7 @@ const cell = (period_number: number, group_id: number, subject_id: number, teach
     locked: false,
     change_ids: [],
     memo: null,
+    version: '',
   }
   return c
 }

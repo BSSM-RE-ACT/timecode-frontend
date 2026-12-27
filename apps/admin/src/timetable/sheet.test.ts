@@ -19,6 +19,7 @@ const cell = (
     locked: false,
     change_ids: [],
     memo: null,
+    version: 'b1.1',
     ...extra,
   }
 }

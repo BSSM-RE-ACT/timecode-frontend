@@ -3,7 +3,7 @@ import sample from './data/sample-timetable.json'
 
 /**
  * 기준 데이터·엑셀 업로드 목 (TCF-7). 새로고침하면 처음 값으로 돌아간다.
- *   - `/api/admin/{자원}` CRUD: 명세 6장 기준. 백엔드에 아직 없다.
+ *   - `/api/admin/{자원}` CRUD: 백엔드 app/schemas/master.py 와 같은 모양.
  *     수정은 version이 다르면 409, 다른 데이터가 쓰고 있으면 삭제 409
  *     휴일·교시표는 시간표 편집과 상태를 같이 쓰므로 mocks/admin-schedule.ts 에 있다
  *   - `/api/admin/import/*`: 백엔드 TCB-10과 같은 모양.

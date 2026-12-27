@@ -58,6 +58,32 @@ describe('관리자 목', () => {
     expect(cell(MON, done, 2).subject_id).toBe(a.subject_id)
   })
 
+  it('된다고 한 교체와 연쇄 교체는 모두 저장된다', () => {
+    let chains = 0
+    for (const period of [1, 2, 3]) {
+      const found = db.swapCandidates(ref(MON, period))
+      expect(found.targets.some((t) => t.ok)).toBe(true)
+      const direct = found.targets
+        .filter((t) => t.ok)
+        .map(({ date, period_number, group_id, version }) => [
+          { source: found.source, target: { date, period_number, group_id, version } },
+        ])
+      for (const swaps of [...direct, ...found.chains.map((c) => c.steps)]) {
+        expect(db.swapBatch({ swaps }).changes).toHaveLength(swaps.length * 2)
+        db.undo()
+      }
+      chains += found.chains.length
+    }
+    expect(chains).toBeGreaterThan(0)
+    expect(db.changes.some((c) => c.date === MON)).toBe(false)
+  })
+
+  it('화면을 연 뒤 칸이 바뀌었으면 교체를 저장하지 않는다', () => {
+    const { source, targets } = db.swapCandidates(ref(MON, 1))
+    db.create([{ ...ref(MON, 1), scope: 'group', type: 'cancel' }])
+    expect(() => db.swapBatch({ swaps: [{ source, target: targets[0]! }] })).toThrow('먼저 수정')
+  })
+
   it('실행 취소를 두 번 하면 다시 실행은 먼저 한 일부터 돌아온다', () => {
     db.create([{ ...ref(MON, 1), scope: 'group', type: 'cancel' }])
     db.create([{ ...ref(MON, 2), scope: 'group', type: 'cancel' }])

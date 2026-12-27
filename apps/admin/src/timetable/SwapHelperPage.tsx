@@ -236,17 +236,21 @@ function CellBody({ cell, index }: { cell: ReturnType<typeof findCell>; index: B
 }
 
 function CandidateList({ board, draft }: { board: BoardRead; draft: SwapDraft }) {
-  const { index, source, target } = draft
+  const { index, source, target, steps, checks } = draft
   const candidates = useMemo(
-    () => (index && source ? findCandidates(board, index, source) : []),
-    [board, index, source],
+    () => (source && checks ? findCandidates(board, source, checks) : []),
+    [board, source, checks],
   )
+  const chains = draft.candidates.data?.chains ?? []
   if (!index || !source)
     return (
       <p className="text-sm text-fg-muted">
         시간표에서 바꿀 수업을 누르면 가능한 시간이 여기에 나와요.
       </p>
     )
+
+  const direct = (c: Candidate) => steps?.length === 1 && sameRef(c.target, target)
+  const slot = (ref: CellRef) => slotLabel(ref.date, ref.period_number)
 
   const group = (title: string, list: Candidate[]) =>
     list.length > 0 && (
@@ -259,16 +263,14 @@ function CandidateList({ board, draft }: { board: BoardRead; draft: SwapDraft })
             <li key={refKey(c.target)} className="border-b border-line">
               <button
                 type="button"
-                aria-pressed={sameRef(c.target, target)}
+                aria-pressed={direct(c)}
                 onClick={() => draft.place(c.target)}
                 className={cn(
                   'flex w-full items-baseline gap-3 px-2 py-2 text-left text-sm hover:bg-subtle',
-                  sameRef(c.target, target) && 'bg-brand-50 font-medium',
+                  direct(c) && 'bg-brand-50 font-medium',
                 )}
               >
-                <span className="w-14 shrink-0 text-fg">
-                  {slotLabel(c.target.date, c.target.period_number)}
-                </span>
+                <span className="w-14 shrink-0 text-fg">{slot(c.target)}</span>
                 <span className="min-w-0 truncate text-fg-secondary">
                   {c.kind === 'swap'
                     ? index.lessonText(findCell(board, c.target) ?? null)
@@ -286,9 +288,16 @@ function CandidateList({ board, draft }: { board: BoardRead; draft: SwapDraft })
       <h2 className="text-[17px] leading-[1.4] font-bold tracking-[-0.01em] text-fg">
         바꿀 수 있는 시간
       </h2>
+      {draft.candidates.isError && (
+        <p role="alert" className="text-sm text-cancel-fg">
+          서버에서 확인하지 못해 화면에 보이는 시간표만으로 찾았어요.
+        </p>
+      )}
       {candidates.length === 0 && (
         <p className="text-sm text-fg-secondary">
-          이번 주에는 바꿀 수 있는 시간이 없어요. 흐린 칸에 마우스를 올리면 이유가 나와요.
+          {draft.candidates.isPending
+            ? '바꿀 수 있는 시간을 찾고 있어요…'
+            : '이번 주에는 바로 바꿀 수 있는 시간이 없어요. 흐린 칸에 마우스를 올리면 이유가 나와요.'}
         </p>
       )}
       {group(
@@ -298,6 +307,41 @@ function CandidateList({ board, draft }: { board: BoardRead; draft: SwapDraft })
       {group(
         '다른 날',
         candidates.filter((c) => !c.sameDay),
+      )}
+      {chains.length > 0 && (
+        <section className="flex flex-col gap-1">
+          <h3 className="text-xs text-fg-muted">
+            다른 수업을 먼저 옮기면 <span className="font-mono">{chains.length}</span>
+          </h3>
+          <ul className="border-t border-line">
+            {chains.map((c) => {
+              const [first, last] = [c.steps[0]!, c.steps.at(-1)!]
+              const picked = steps === c.steps
+              return (
+                <li
+                  key={refKey(first.target) + refKey(last.target)}
+                  className="border-b border-line"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={picked}
+                    onClick={() => draft.placeChain(c.steps)}
+                    className={cn(
+                      'flex w-full items-baseline gap-3 px-2 py-2 text-left text-sm hover:bg-subtle',
+                      picked && 'bg-brand-50 font-medium',
+                    )}
+                  >
+                    <span className="w-14 shrink-0 text-fg">{slot(last.target)}</span>
+                    <span className="min-w-0 text-fg-secondary">
+                      {index.lessonText(findCell(board, first.source) ?? null)} {slot(first.target)}
+                      로 먼저
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
       )}
     </aside>
   )
