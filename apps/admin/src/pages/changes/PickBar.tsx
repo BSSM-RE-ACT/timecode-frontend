@@ -165,6 +165,7 @@ export function PickBar({ pick, swap, actions, onChange, onClose }: Props) {
                 </button>
               )
             })}
+            <span className="text-xs text-fg-secondary">바뀌는 수업이 적고 가까운 순</span>
           </div>
         )}
       </div>

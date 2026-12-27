@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import type { BoardCell, BoardRead, CellRef } from '@timecode/api'
 import { findCell, indexBoard, refKey } from '../../timetable/board'
 import { applySwap, type SwapCheck } from '../../timetable/swap'
-import { crossesLunch, findOptions, previewOf, suggest } from './options'
+import { crossesLunch, findOptions, optionCrossesLunch, previewOf, suggest } from './options'
 
 const MON = '2026-11-16'
 const NEXT = '2026-11-23'
@@ -117,4 +117,41 @@ it('바뀐 뒤 모습에서 수업마다 원래 있던 칸을 알려 준다', ()
       expect(findCell(b, from.get(refKey(at(n)))!)?.subject_id).toBe(now?.subject_id)
   }
   expect(from.get(refKey(at(2)))).toEqual(at(1))
+})
+
+const suggested = (b: BoardRead, sources: CellRef[], passed?: (at: CellRef) => boolean) => {
+  const mine = new Set(sources.map(refKey))
+  const cells = CELLS.filter((c) => !mine.has(refKey(c)))
+  const options = findOptions({ board: b, ix: indexBoard(b), sources, cells, answers: [] })
+  return suggest(b, sources, options, passed, 20).map((o) => refKey(o.start))
+}
+
+it('하루에 같은 과목이 떨어져 두 번 되는 칸은 추천 뒤로 보낸다', () => {
+  // 다음 주 월요일 1교시에 이미 같은 과목(1)이 있어 3교시로 가면 떨어져 두 번이 된다. 2교시는 이어진다
+  const b = board([cell(1, 1, 1)], [cell(1, 1, 1), cell(2, 1, 2), cell(3, 1, 3)])
+  const order = suggested(b, [at(1)])
+  expect(order).toContain(refKey(at(3, NEXT)))
+  expect(order.indexOf(refKey(at(2, NEXT)))).toBeLessThan(order.indexOf(refKey(at(3, NEXT))))
+  // 상대 과목(2)이 이번 주에서 떨어져 두 번이 되는 칸도 뒤로 간다
+  const other = board([cell(1, 1, 1), cell(4, 1, 2)], [cell(1, 1, 2), cell(2, 1, 3)])
+  const next = suggested(other, [at(1)])
+  expect(next.indexOf(refKey(at(2, NEXT)))).toBeLessThan(next.indexOf(refKey(at(1, NEXT))))
+})
+
+it('이미 지난 교시는 추천하지 않는다', () => {
+  const b = board([1, 2, 3, 4].map((n) => cell(n, 1, n)))
+  const order = suggested(b, [at(4)], (c) => c.date === MON && c.period_number < 3)
+  expect(order).toContain(refKey(at(3)))
+  expect(order).not.toContain(refKey(at(1)))
+})
+
+it('원래 점심에 걸친 수업은 점심에 걸친다고 하지 않는다', () => {
+  const to = (n: number) => ({
+    ok: true as const,
+    kind: 'swap' as const,
+    start: at(n, NEXT),
+    pairs: [],
+  })
+  expect(optionCrossesLunch(to(4), [at(1), at(2)])).toBe(true)
+  expect(optionCrossesLunch(to(4), [at(4), at(5)])).toBe(false)
 })
