@@ -8,8 +8,8 @@ import { showSnackbar } from '../../schedule/snackbarStore'
 import { useUndo } from '../../schedule/useUndo'
 import { candidatesQuery, errorText, useSwap, useValidation } from '../../timetable/api'
 import { findCell, findDay, indexBoard, refKey, sameRef } from '../../timetable/board'
-import { checkWeek, mergeChecks, toChanges } from '../../timetable/swap'
-import { PERIODS } from '../../timetable/week'
+import { checkWeek, mergeChecks, toChanges, toStep } from '../../timetable/swap'
+import { classesOf, PERIODS, slotLabel } from '../../timetable/week'
 import { WeekNav } from '../../timetable/WeekNav'
 import { brokenRun, checkRun, lessonRun, runSteps } from './cellChange'
 import { CheckLine } from './CheckLine'
@@ -17,6 +17,7 @@ import { ChangeDialog, InfoRows, MemoInput, TogetherCheck } from './ChangeDialog
 import { hasLesson } from './changeForm'
 import { IdSelect } from './fields'
 import { periodRange } from './text'
+import { togetherSwap, togetherWeek } from './together'
 
 type Props = {
   board: BoardRead
@@ -33,6 +34,8 @@ export function SwapDialog({ board, cell: ref, initialTarget, onClose }: Props) 
   const sources = useMemo(() => (together ? lessonRun(board, ref) : [ref]), [board, ref, together])
   const [date, setDate] = useState(initialTarget?.date ?? ref.date)
   const [period, setPeriod] = useState<number | null>(initialTarget?.period_number ?? null)
+  /** 같은 교시를 함께 바꾸려고 직접 고른 다른 반 */
+  const [extra, setExtra] = useState<number[]>([])
   const [memo, setMemo] = useState('')
 
   const week = mondayOf(date)
@@ -55,19 +58,45 @@ export function SwapDialog({ board, cell: ref, initialTarget, onClose }: Props) 
           const server = candidates[i]?.data
           return server && mergeChecks(checkWeek(board, index, s), server)
         })
-  const check = (start: CellRef) =>
-    all && index ? checkRun(all, index, sources, start, answers) : null
+  /** 다른 반까지 함께 바꾸면 되는 칸 */
+  const wider = useMemo(() => {
+    if (!all || !index) return null
+    const starts = [0, 1, 2, 3, 4].flatMap((i) =>
+      PERIODS.map((n) => ({
+        date: addDays(week, i),
+        period_number: n,
+        group_id: ref.group_id,
+      })),
+    )
+    return togetherWeek(all, index, sources, starts, extra)
+  }, [all, index, sources, week, ref.group_id, extra])
+  /** 이 반만 바꿀 수 있으면 그렇게 하고, 다른 반과 겹치면 그 반도 함께 바꾸는 방법을 찾는다 */
+  const check = (start: CellRef) => {
+    if (!all || !index) return null
+    if (extra.length)
+      return wider?.get(refKey(start)) ?? togetherSwap(all, index, sources, start, extra)
+    const alone = checkRun(all, index, sources, start, answers)
+    if (alone.ok) return alone
+    const found = wider?.get(refKey(start))
+    // 이 반만으로 되는데 막혔다면 교사 출장처럼 서버만 아는 이유라 함께 바꿔도 안 된다
+    return found && found.groups.length > 1 ? found : alone
+  }
 
   const start = period ? { date, period_number: period, group_id: ref.group_id } : null
   const result = start && check(start)
   const ok = !!result?.ok
-  const steps = useMemo(
-    () =>
-      all && ok && period
-        ? runSteps(all, sources, { date, period_number: period, group_id: ref.group_id })
-        : null,
-    [all, ok, period, sources, date, ref.group_id],
-  )
+  /** 함께 바꿀 다른 반까지 담은 결과. 이 반만 바꾸면 null */
+  const joint = result?.ok && 'pairs' in result ? result : null
+  const mates = joint?.groups.filter((id) => id !== ref.group_id) ?? []
+  const isJoint = !!joint
+  const steps = useMemo(() => {
+    if (!all || !ok || !period) return null
+    const at = { date, period_number: period, group_id: ref.group_id }
+    const found = isJoint && wider?.get(refKey(at))
+    return found
+      ? found.pairs.map((p) => toStep(all, p.source, p.target))
+      : runSteps(all, sources, at)
+  }, [all, ok, isJoint, wider, period, sources, date, ref.group_id])
   const changes = useMemo(
     () =>
       steps && all
@@ -87,6 +116,9 @@ export function SwapDialog({ board, cell: ref, initialTarget, onClose }: Props) 
     return index && hasLesson(c) ? index.lessonText(c) : '빈 시간'
   }
   const broken = all && ok && start ? brokenRun(all, start, sources.length) : 0
+  const code = (id: number) => index?.groupCode(id) ?? ''
+  const grade = board.groups.find((g) => g.id === ref.group_id)?.grade
+  const others = classesOf(board).filter((g) => g.grade === grade && g.id !== ref.group_id)
   const targets = start && sources.map((_, i) => ({ ...start, period_number: period! + i }))
 
   return (
@@ -158,12 +190,42 @@ export function SwapDialog({ board, cell: ref, initialTarget, onClose }: Props) 
         }}
       />
 
+      {others.length > 0 && (
+        <div role="group" aria-label="함께 바꿀 반" className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[13px] text-fg-muted">함께 바꿀 반</span>
+          {others.map((g) => {
+            const picked = extra.includes(g.id)
+            const needed = !picked && mates.includes(g.id)
+            return (
+              <button
+                key={g.id}
+                type="button"
+                aria-pressed={picked || needed}
+                disabled={needed}
+                title={needed ? '교사나 교실이 겹쳐서 꼭 함께 바꿔야 해요' : undefined}
+                className={cn(
+                  'h-8 rounded-md border px-2.5 text-[13px] font-medium',
+                  picked || needed
+                    ? 'border-fg bg-fg text-white'
+                    : 'border-line-strong text-fg-secondary hover:bg-subtle',
+                )}
+                onClick={() =>
+                  setExtra(picked ? extra.filter((id) => id !== g.id) : [...extra, g.id])
+                }
+              >
+                {g.code}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       <section className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[13px] text-fg-muted">
             {candidates.some((c) => c.isPending)
               ? '바꿀 수 있는 시간을 찾고 있어요…'
-              : '테두리가 있는 칸을 누르면 바로 골라져요.'}
+              : '테두리가 있는 칸을 누르면 바로 골라져요. +가 붙은 칸은 그 반도 함께 바꿔요.'}
           </p>
           <WeekNav
             week={week}
@@ -212,7 +274,12 @@ export function SwapDialog({ board, cell: ref, initialTarget, onClose }: Props) 
                       const picked = !!targets?.some((t) => sameRef(t, at))
                       const c = mine ? null : check(at)
                       const lesson = findCell(all, at)
-                      const label = `${shortDate(at.date)} ${n}교시 ${text(at)}`
+                      const more =
+                        c?.ok && 'groups' in c
+                          ? c.groups.filter((id) => id !== ref.group_id && !extra.includes(id))
+                          : []
+                      const codes = more.map(code).join(', ')
+                      const label = `${shortDate(at.date)} ${n}교시 ${text(at)}${codes && ` · ${codes} 함께`}`
                       return (
                         <td key={refKey(at)} className="p-0">
                           <button
@@ -237,8 +304,15 @@ export function SwapDialog({ board, cell: ref, initialTarget, onClose }: Props) 
                           >
                             {hasLesson(lesson) ? (
                               <>
-                                <span className="truncate font-medium">
-                                  {index.subjectName(lesson.subject_id)}
+                                <span className="flex justify-between gap-1 font-medium">
+                                  <span className="truncate">
+                                    {index.subjectName(lesson.subject_id)}
+                                  </span>
+                                  {codes && (
+                                    <span className="shrink-0 text-[10px] text-brand-600">
+                                      +{more.length > 1 ? `${more.length}반` : codes}
+                                    </span>
+                                  )}
                                 </span>
                                 <span className="truncate text-[11px]">
                                   {lesson.teacher_ids.map(index.teacherName).join(', ')}
@@ -269,6 +343,22 @@ export function SwapDialog({ board, cell: ref, initialTarget, onClose }: Props) 
         <p role="alert" className="text-sm text-cancel-fg">
           {result.reason}
         </p>
+      )}
+      {joint && mates.length > 0 && (
+        <div className="text-sm">
+          <p className="font-medium">{mates.map(code).join(', ')}도 같은 교시끼리 함께 바꿔요.</p>
+          <ul className="mt-1 text-[13px] text-fg-secondary">
+            {joint.pairs
+              .filter((p) => p.source.group_id !== ref.group_id)
+              .map((p) => (
+                <li key={refKey(p.source)}>
+                  {code(p.source.group_id)} · {slotLabel(p.source.date, p.source.period_number)}{' '}
+                  {text(p.source)} ↔ {slotLabel(p.target.date, p.target.period_number)}{' '}
+                  {text(p.target)}
+                </li>
+              ))}
+          </ul>
+        </div>
       )}
       {broken > 0 && (
         <p className="text-sm text-changed-fg">
