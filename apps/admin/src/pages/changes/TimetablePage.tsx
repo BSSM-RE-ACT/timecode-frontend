@@ -15,7 +15,7 @@ import { Select } from '../../timetable/Select'
 import { LoadError, Skeleton } from '../../timetable/States'
 import { TipLayer } from '../../timetable/TipLayer'
 import { classesOf, PERIODS, slotLabel } from '../../timetable/week'
-import { markOf, revertible } from './cellChange'
+import { changedSince, lessonsAt, markOf, revertible } from './cellChange'
 import { CancelDialog } from './CancelDialog'
 import { hasLesson } from './changeForm'
 import { dateParam } from './dateParam'
@@ -55,6 +55,20 @@ export function TimetablePage() {
   const [pick, setPick] = useState<Pick | null>(null)
   const clear = () => setPick(null)
   const swap = useSwapPick(pick, clear, () => setPick((p) => p && { ...p, target: null }))
+  const [open, setOpen] = useState<Open | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  // 다른 곳에서 먼저 바꿔 고른 칸의 수업이 달라졌으면, 모르고 다른 수업을 옮기지 않게 선택을 푼다.
+  // 창이 열려 있으면 연 때의 수업을 쓰고, 닫을 때 선택도 풀린다
+  const changed = pick && !open && swap.board ? changedSince(swap.board, pick.seen) : null
+  if (pick && changed?.has(refKey(pick.cell))) {
+    setPick(null)
+    setNotice('고른 수업이 그 사이 다른 곳에서 바뀌었어요. 수업을 다시 골라 주세요.')
+  } else if (pick?.target && changed?.size) {
+    setPick({ ...pick, target: null })
+    setNotice('바꿀 수업이 그 사이 다른 곳에서 바뀌었어요. 칸을 다시 골라 주세요.')
+  }
+
   /** 화면에 보이는 모든 주의 변경. 칸이 교체인지 휴강인지, 그 칸만 되돌릴 수 있는지 안다 */
   const [from, to] = pick ? [swap.weeks[0]!, swap.weeks.at(-1)!] : [week, week]
   const changeQuery = useQuery({
@@ -72,7 +86,6 @@ export function TimetablePage() {
   )
   const [menu, setMenu] = useState<DOMRect | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
-  const [open, setOpen] = useState<Open | null>(null)
   const navigate = useNavigate()
   const picker = useRef<HTMLInputElement>(null)
 
@@ -112,13 +125,25 @@ export function TimetablePage() {
     },
   )
 
-  const go = (to: string) => set({ date: to })
+  const go = (to: string) => {
+    setNotice(null)
+    set({ date: to })
+  }
 
   const isSource = (ref: CellRef) => swap.sources.some((s) => sameRef(s, ref))
   const onCell = (ref: CellRef) => {
     swap.resetError()
+    setNotice(null)
     if (pick && isSource(ref)) return pick.target ? setPick({ ...pick, target: null }) : clear()
-    setPick(pick && swap.movable ? { ...pick, target: ref } : pickOf(ref))
+    if (pick && swap.movable) return chooseTarget(pick, ref)
+    const shown = pick ? swap.board : board
+    if (shown) setPick(pickOf(shown, ref))
+  }
+  const chooseTarget = (from: Pick, target: CellRef) => {
+    const o = swap.options?.get(refKey(target))
+    const moved = o?.ok ? o.pairs.flatMap((p) => [p.source, p.target]) : []
+    const seen = swap.board ? lessonsAt(swap.board, [from.cell, target, ...moved]) : from.seen
+    setPick({ ...from, target, seen })
   }
 
   const actionsFor = (ref: CellRef): Action[] => {
@@ -271,6 +296,8 @@ export function TimetablePage() {
           swap={swap}
           cancelled={pickedMark === '휴강'}
           actions={actionsFor(pick.cell)}
+          notice={notice}
+          onTarget={onCell}
           onChange={(values) => setPick({ ...pick, ...values })}
           onClose={clear}
         />
@@ -338,6 +365,12 @@ export function TimetablePage() {
             </button>
           </div>
         </div>
+      )}
+
+      {!pick && notice && (
+        <p role="alert" className="text-[13px] text-cancel-fg">
+          {notice}
+        </p>
       )}
 
       {pick && swap.movable && !swap.loading && (

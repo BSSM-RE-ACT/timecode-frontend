@@ -155,3 +155,18 @@ it('원래 점심에 걸친 수업은 점심에 걸친다고 하지 않는다', 
   expect(optionCrossesLunch(to(4), [at(1), at(2)])).toBe(true)
   expect(optionCrossesLunch(to(4), [at(4), at(5)])).toBe(false)
 })
+
+it('교시가 모자란 칸을 누르면 그 칸을 포함하는 자리가 막힌 이유를 알려 준다', () => {
+  // 1~6교시 수업을 다음 주 7교시에 놓으려면 2~7교시뿐인데, 교사(1)가 3교시에 2반 수업이 있고 함께 바꿀 수도 없다
+  const run = [1, 2, 3, 4, 5, 6]
+  const b = board(
+    [...run.map((n) => cell(n, 1, 1)), { ...cell(3, 2, 5), locked: true }],
+    [cell(3, 2, 1)],
+  )
+  const found = find(
+    b,
+    run.map((n) => at(n)),
+  )(at(7, NEXT))
+  expect(found.ok).toBe(false)
+  if (!found.ok) expect(found.reason).toContain('수업이 있어요')
+})

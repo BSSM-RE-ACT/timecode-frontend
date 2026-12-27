@@ -18,13 +18,15 @@ import {
   type SwapCheck,
 } from '../../timetable/swap'
 import { PERIODS } from '../../timetable/week'
-import { brokenRun, lessonRun, targetsOf } from './cellChange'
+import { brokenRun, lessonRun, lessonsAt, targetsOf } from './cellChange'
 import { findOptions, optionCrossesLunch, previewOf, suggest, type Kind } from './options'
 
 /** 표에서 고른 것. 첫 칸을 누르면 생기고, 바꿀 칸을 누르면 target 이 찬다 */
 export type Pick = {
   cell: CellRef
   target: CellRef | null
+  /** 고를 때 그 칸들에 있던 수업. 그 사이 달라졌으면 선택을 푼다 */
+  seen: Map<string, string>
   /** 이어진 수업을 한 번에 바꿀지 */
   together: boolean
   /** 같은 교시를 함께 바꾸려고 직접 고른 다른 반 */
@@ -34,9 +36,10 @@ export type Pick = {
   ahead: number
 }
 
-export const pickOf = (cell: CellRef): Pick => ({
+export const pickOf = (board: BoardRead, cell: CellRef): Pick => ({
   cell,
   target: null,
+  seen: lessonsAt(board, [cell]),
   together: true,
   extra: [],
   memo: '',

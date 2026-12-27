@@ -25,6 +25,10 @@ type Props = {
   /** 고른 칸이 휴강인지. 수업이 옮겨 가서 빈 칸과 구별한다 */
   cancelled: boolean
   actions: Action[]
+  /** 다른 곳에서 바뀌어 선택이 풀렸다는 안내 */
+  notice: string | null
+  /** 추천 칸을 눌렀을 때 */
+  onTarget: (target: CellRef) => void
   onChange: (values: Partial<Pick>) => void
   onClose: () => void
 }
@@ -64,7 +68,16 @@ export function Legend({ counts, preview }: { counts: Record<Kind, number>; prev
 }
 
 /** 표 위에 붙어 있는 줄. 바꿀 칸을 고르기 전에는 칸 수와 단추, 고른 뒤에는 확인과 저장 */
-export function PickBar({ pick, swap, cancelled, actions, onChange, onClose }: Props) {
+export function PickBar({
+  pick,
+  swap,
+  cancelled,
+  actions,
+  notice,
+  onTarget,
+  onChange,
+  onClose,
+}: Props) {
   const [expanded, setExpanded] = useState(false)
   const { board, index, sources, targets, vias, result, option, counts } = swap
   if (!board || !index) return null
@@ -151,9 +164,9 @@ export function PickBar({ pick, swap, cancelled, actions, onChange, onClose }: P
             {cancel}
           </div>
         </div>
-        {swap.error && (
+        {(swap.error || notice) && (
           <p role="alert" className="text-[13px] text-cancel-fg">
-            저장하지 못했어요. {swap.error}
+            {swap.error ? `저장하지 못했어요. ${swap.error}` : notice}
           </p>
         )}
         {!swap.loading && best.length > 0 && (
@@ -166,7 +179,7 @@ export function PickBar({ pick, swap, cancelled, actions, onChange, onClose }: P
                   key={refKey(o.start)}
                   type="button"
                   className="h-9 rounded-md border border-brand-500 bg-canvas px-3 text-[13px] font-medium text-brand-600 hover:bg-brand-50"
-                  onClick={() => onChange({ target: o.start })}
+                  onClick={() => onTarget(o.start)}
                 >
                   {dayName(o.start.date)} {Number(o.start.date.slice(8))}일 {periodRange(cells)}{' '}
                   {subjects(cells)}

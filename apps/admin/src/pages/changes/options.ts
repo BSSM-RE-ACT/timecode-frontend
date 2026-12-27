@@ -171,6 +171,16 @@ export function findOptions({ board, ix, sources, cells, answers, extra = [] }: 
       const other = starts.get(refKey({ ...cell, period_number: cell.period_number - i }))
       if (other?.ok && (!found.ok || RANK[other.kind] < RANK[found.kind])) found = other
     }
+    // 교시가 모자란 첫 칸이면, 이 칸을 포함해 놓을 수 있는 자리가 막힌 이유를 보여 준다
+    if (!found.ok && runFits(sources, cell))
+      for (let i = 1; i < sources.length; i++) {
+        const start = { ...cell, period_number: cell.period_number - i }
+        const other = starts.get(refKey(start))
+        if (other && !runFits(sources, start)) {
+          found = other
+          break
+        }
+      }
     result.set(refKey(cell), found)
   }
   return result

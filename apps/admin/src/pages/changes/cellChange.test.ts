@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardCell, BoardRead, ChangeRead } from '@timecode/api'
-import { indexBoard } from '../../timetable/board'
+import { indexBoard, refKey } from '../../timetable/board'
 import {
   brokenRun,
   cancelChanges,
+  changedSince,
   checkRun,
   editChanges,
   lessonRun,
+  lessonsAt,
   markOf,
   revertible,
   substituteChanges,
@@ -172,4 +174,18 @@ it('이어진 수업은 교시마다 휴강 1건씩 만든다', () => {
   expect(cancelChanges(lessonRun(board(), at(MON, 3)))).toEqual(
     [2, 3, 4].map((n) => ({ ...at(MON, n), scope: 'group', type: 'cancel' })),
   )
+})
+
+it('고른 뒤 수업이 달라진 칸만 찾고, 고정만 바뀐 칸은 그대로 본다', () => {
+  const of = (cells: BoardCell[]): BoardRead => ({
+    teachers: [],
+    rooms: [],
+    subjects: [],
+    groups: [],
+    days: [{ date: MON, day_off: false, cells }],
+  })
+  const refs = [1, 2, 3, 4].map((period_number) => ({ date: MON, period_number, group_id: 1 }))
+  const seen = lessonsAt(of([1, 2, 3].map((n) => cell(n, 1, 1, 1))), refs)
+  const now = of([cell(1, 1, 1, 1, { locked: true }), cell(2, 1, 1, 2), cell(4, 1, 1, 1)])
+  expect([...changedSince(now, seen)]).toEqual(refs.slice(1).map(refKey))
 })
