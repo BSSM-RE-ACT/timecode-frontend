@@ -1,3 +1,4 @@
+import { periodName } from '@timecode/api'
 import { blockKeys, type CellChange } from '../cell-changes'
 import {
   joinNames,
@@ -22,14 +23,14 @@ export function NowBar({ current, next }: NowLessons) {
         <>
           <span className="shrink-0 text-brand-600">지금</span>
           <span className="text-sm font-medium text-fg">
-            {current.period.number}교시 {subjects(current.block)}
+            {periodName(current.period.number)} {subjects(current.block)}
           </span>
           <span className="shrink-0">{joinNames(current.block, 'teacher')}</span>
         </>
       )}
       {next && (
         <span className={`ml-auto text-right ${isChanged(next) ? 'text-changed-fg' : ''}`}>
-          다음 {!current && `${next.start}교시 `}
+          다음 {!current && `${periodName(next.start)} `}
           {subjects(next)}
           {isChanged(next) && ' · 변경'}
         </span>
@@ -48,7 +49,7 @@ export function NowCard({ current, next }: NowLessons) {
       {current && (
         <>
           <p className="text-xs leading-[1.4] text-brand-600">
-            지금 · {current.period.number}교시 · {current.period.end}까지
+            지금 · {periodName(current.period.number)} · {current.period.end}까지
           </p>
           <p className="text-[17px] leading-[1.4] font-bold tracking-[-0.01em]">
             {subjects(current.block)}
@@ -65,7 +66,7 @@ export function NowCard({ current, next }: NowLessons) {
           className={`flex flex-wrap items-center gap-x-1.5 text-sm font-medium ${current ? 'border-t border-line pt-1.5' : ''}`}
         >
           <span className="text-xs font-normal text-fg-muted">다음</span>
-          {next.start}교시 {subjects(next)}
+          {periodName(next.start)} {subjects(next)}
           {isChanged(next) && <span className="text-xs font-normal text-changed-fg">변경</span>}
         </p>
       )}

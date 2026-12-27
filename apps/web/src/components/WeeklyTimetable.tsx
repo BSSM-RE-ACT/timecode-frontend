@@ -37,9 +37,24 @@ type Props = {
   unread?: UnreadChanges
   /** 조회할 대상이 아직 없을 때 표 대신 보여 줄 내용 */
   children: ReactNode
+  /** 함께 볼 방과후 강좌. 아직 확인 중이면 null */
+  courseIds?: number[] | null
+  /** 표 바로 아래 */
+  footer?: ReactNode
 }
 
-export function WeeklyTimetable({ title, label, target, targetId, unread, children }: Props) {
+const NO_COURSES: number[] = []
+
+export function WeeklyTimetable({
+  title,
+  label,
+  target,
+  targetId,
+  unread,
+  children,
+  courseIds = NO_COURSES,
+  footer,
+}: Props) {
   const { week, currentWeek, setWeek } = useWeek()
   const now = useNow()
   const isThisWeek = week === currentWeek
@@ -49,6 +64,7 @@ export function WeeklyTimetable({ title, label, target, targetId, unread, childr
     target,
     targetId,
     week,
+    courseIds,
   )
   // 단축 수업 날에는 교시 시각이 다르다. 이번 주에는 오늘의 시각을 보여 준다.
   const periods = usePeriods(isThisWeek ? now.date : week, targetId !== null)
@@ -151,6 +167,7 @@ export function WeeklyTimetable({ title, label, target, targetId, unread, childr
         ) : (
           (isPending || isError) && <TimetableStatus error={error} onRetry={() => void refetch()} />
         )}
+        {days && footer}
       </div>
 
       {days && !isEmpty && (

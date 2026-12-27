@@ -6,6 +6,8 @@ import { useClassGroup } from '../use-timetable'
 import type { UnreadChanges } from '../use-unread-changes'
 import { useWeek } from '../use-week'
 import { monthWeekLabel } from '../weekly-date'
+import { useAfterschool } from '../use-afterschool'
+import { AfterschoolPicker } from './AfterschoolPicker'
 import { WeeklyTimetable } from './WeeklyTimetable'
 
 type Props = {
@@ -17,6 +19,7 @@ type Props = {
 export function WeeklyClassPage({ selectedClass, onOpenSettings, unread }: Props) {
   const { week } = useWeek()
   const { group, isPending, isError, error, refetch } = useClassGroup(selectedClass)
+  const afterschool = useAfterschool(week)
 
   return (
     <WeeklyTimetable
@@ -31,6 +34,8 @@ export function WeeklyClassPage({ selectedClass, onOpenSettings, unread }: Props
       target="groups"
       targetId={group?.id ?? null}
       unread={unread}
+      courseIds={afterschool.courseIds}
+      footer={<AfterschoolPicker {...afterschool} grade={selectedClass.grade} />}
     >
       {isPending || isError ? (
         <TimetableStatus error={error} onRetry={() => void refetch()} />

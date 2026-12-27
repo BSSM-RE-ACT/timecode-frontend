@@ -12,7 +12,7 @@ import {
 
 async function fetchJson(
   path: string,
-  params: Record<string, string>,
+  params: Record<string, string> | string[][],
   signal: AbortSignal,
   send = fetch as typeof sessionFetch,
 ) {
@@ -24,18 +24,32 @@ async function fetchJson(
 /** 'me'는 로그인한 교사 자신 */
 export type TargetId = number | 'me'
 
-export function useWeekTimetable(target: TimetableTarget, targetId: TargetId | null, week: string) {
+const NO_COURSES: number[] = []
+
+/** courseIds는 우리 반과 함께 볼 방과후 강좌. 아직 확인 중이면 null */
+export function useWeekTimetable(
+  target: TimetableTarget,
+  targetId: TargetId | null,
+  week: string,
+  courseIds: number[] | null = NO_COURSES,
+) {
   return useQuery({
     retry: retryWeeklyRequest,
-    queryKey: ['weekly-timetable', target, targetId, week],
+    queryKey: ['weekly-timetable', target, targetId, week, courseIds],
     queryFn: async ({ signal }) => {
       const data = await (targetId === 'me'
         ? fetchJson('/api/timetable/me', { week }, signal, sessionFetch)
-        : fetchJson(`/api/timetable/${target}/${targetId}`, { week }, signal))
+        : courseIds?.length
+          ? fetchJson(
+              '/api/timetable/custom',
+              [...[targetId, ...courseIds].map((id) => ['groups', String(id)]), ['week', week]],
+              signal,
+            )
+          : fetchJson(`/api/timetable/${target}/${targetId}`, { week }, signal))
       // 기기에 저장하는 값(lessonDays)에는 교사 이름이 없고, 화면에만 쓰는 값(gridDays)에는 있다
       return { lessonDays: readLessonDays(data, week), gridDays: readGridDays(data) }
     },
-    enabled: targetId !== null,
+    enabled: targetId !== null && courseIds !== null,
   })
 }
 
