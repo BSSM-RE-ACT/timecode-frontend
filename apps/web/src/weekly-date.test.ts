@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { currentWeekStart, monthWeekLabel, parseWeek, shiftWeek, weekLabel } from './weekly-date'
+import {
+  addDays,
+  fullDateLabel,
+  shortDateLabel,
+  currentWeekStart,
+  monthWeekLabel,
+  parseWeek,
+  shiftWeek,
+  weekLabel,
+} from './weekly-date'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -24,6 +33,12 @@ describe('주간 시간표 날짜', () => {
     expect(weekLabel('2026-12-28')).toBe('2026.12.28 — 2027.01.01')
     expect(shiftWeek('2026-12-28', 1)).toBe('2027-01-04')
     expect(shiftWeek('2027-01-04', -1)).toBe('2026-12-28')
+  })
+
+  it('하루 단위 날짜와 표시 이름을 만든다', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+    expect(fullDateLabel('2026-11-17')).toBe('11월 17일 화요일')
+    expect(shortDateLabel('2026-11-18')).toBe('11.18 수')
   })
 
   it.each([null, '', '2026-02-29', '2026-1-5', '2026-13-01', '0000-01-01', '9999-12-31'])(

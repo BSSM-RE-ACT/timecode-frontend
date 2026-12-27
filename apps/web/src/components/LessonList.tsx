@@ -1,9 +1,13 @@
 import { dayLabel } from '../ask'
-import type { LessonDay } from '../lesson-days'
+import { cn } from '@timecode/ui'
+import type { Lesson } from '../lesson-days'
+import type { GridLesson } from '../timetable-grid'
 
 const statusText = { normal: '', changed: '변경', cancelled: '휴강', event: '행사' }
 
-export function LessonList({ days }: { days: LessonDay[] }) {
+type Item = Lesson & Partial<Pick<GridLesson, 'change'>>
+
+export function LessonList({ days }: { days: { date: string; lessons: Item[] }[] }) {
   if (!days.some((day) => day.lessons.length)) {
     return (
       <p role="status" className="py-12 text-center text-sm text-fg-secondary">
@@ -23,10 +27,29 @@ export function LessonList({ days }: { days: LessonDay[] }) {
           ) : (
             <ul className="divide-y divide-line">
               {lessons.map((item, index) => (
-                <li key={index} className="flex items-center gap-3 py-3 text-sm">
+                <li
+                  key={index}
+                  className={cn(
+                    '-mx-2 flex items-center gap-3 px-2 py-3 text-sm',
+                    item.change && item.status !== 'cancelled' && 'bg-changed-bg',
+                  )}
+                >
                   <span className="w-12 shrink-0 text-fg-secondary">{item.period}교시</span>
                   <div className="min-w-0 flex-1 wrap-anywhere md:flex md:items-center md:justify-between md:gap-4">
-                    <span className="font-semibold">{item.subject || '과목 미등록'}</span>
+                    <span
+                      className={cn(
+                        'font-semibold',
+                        item.change && item.status !== 'cancelled' && 'text-changed-fg',
+                      )}
+                    >
+                      {item.subject || '과목 미등록'}
+                      {item.change?.from && item.change.from !== item.subject && (
+                        <s className="ml-2 text-[13px] font-normal">
+                          <span className="sr-only">원래 </span>
+                          {item.change.from}
+                        </s>
+                      )}
+                    </span>
                     <p className="mt-1 text-[13px] text-fg-secondary md:mt-0">
                       {[item.group, item.room].filter(Boolean).join(' · ')}
                     </p>
@@ -39,7 +62,7 @@ export function LessonList({ days }: { days: LessonDay[] }) {
                           : 'shrink-0 text-xs text-fg-secondary'
                       }
                     >
-                      {statusText[item.status]}
+                      {item.subject === '행사' ? '변경' : statusText[item.status]}
                     </span>
                   )}
                 </li>
