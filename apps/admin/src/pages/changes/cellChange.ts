@@ -1,5 +1,5 @@
 import type { BoardCell, BoardRead, CellRef, ChangeCreate, ChangeRead } from '@timecode/api'
-import { findDay, refKey, type BoardIndex } from '../../timetable/board'
+import { findCell, findDay, refKey, type BoardIndex } from '../../timetable/board'
 import { checkSwap, type SwapCheck } from '../../timetable/swap'
 import { PERIODS } from '../../timetable/week'
 import { hasLesson } from './changeForm'
@@ -72,6 +72,26 @@ export function brokenRun(board: BoardRead, start: CellRef, n: number): number {
     if (run.some((r) => !taken.has(refKey(r)))) return run.length
   }
   return 0
+}
+
+/** 칸마다 지금 있는 수업 (refKey → 수업). 고른 뒤에 달라졌는지 보려고 고를 때 적어 둔다 */
+export const lessonsAt = (board: BoardRead, cells: CellRef[]): Map<string, string> =>
+  new Map(cells.map((at) => [refKey(at), lessonKey(findCell(board, at))]))
+
+/** 고정이나 메모는 어느 수업인지와 상관없어 보지 않는다 */
+function lessonKey(cell: BoardCell | undefined): string {
+  if (cell?.status === 'event') return 'event'
+  return hasLesson(cell) ? JSON.stringify([cell.subject_id, cell.teacher_ids, cell.room_id]) : ''
+}
+
+/** 적어 둔 뒤로 수업이 달라진 칸 */
+export function changedSince(board: BoardRead, seen: Map<string, string>): Set<string> {
+  const now = new Map(
+    board.days.flatMap((d) =>
+      d.cells.map((c) => [refKey({ ...c, date: d.date }), lessonKey(c)] as const),
+    ),
+  )
+  return new Set([...seen].filter(([key, was]) => (now.get(key) ?? '') !== was).map(([key]) => key))
 }
 
 /** 결보강: 교시마다 1건. 팀티칭이면 빠지는 교사만 바뀐다 */
