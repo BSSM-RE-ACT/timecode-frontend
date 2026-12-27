@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
+import { blockOf, periodName } from '@timecode/api'
 import type { ImportBatchRead, IssueRead, LogRead } from '@timecode/api'
 import { AlertBanner, Button, cn } from '@timecode/ui'
 import { Page } from '../../layout/Page'
@@ -11,6 +12,7 @@ import { useBoard, useScheduleMutation } from '../../schedule/queries'
 import { showSnackbar } from '../../schedule/snackbarStore'
 import { UndoButtons } from '../../schedule/UndoButtons'
 import { useUndo } from '../../schedule/useUndo'
+import { oncePerBlock } from '../../timetable/week'
 import { ConfirmDialog } from './ConfirmDialog'
 import { historyRows, type HistoryRow, type Tag } from './logRows'
 
@@ -89,10 +91,11 @@ function Warnings() {
     queryKey: ['admin', 'warnings'],
     queryFn: () => request<IssueRead[]>('GET', '/api/warnings'),
   })
+  const shown = warnings.data && oncePerBlock(warnings.data)
   return (
     <section className="flex flex-col gap-2.5">
       <h2 className={sectionTitle}>
-        경고 {warnings.data?.length}
+        경고 {shown?.length}
         <span className="ml-2 text-xs font-normal tracking-normal text-fg-muted">오늘부터 7일</span>
       </h2>
       {warnings.isPending && <p className="text-sm text-fg-muted">불러오는 중…</p>}
@@ -100,16 +103,20 @@ function Warnings() {
       {warnings.data?.length === 0 && (
         <p className="text-sm text-fg-muted">겹치는 수업이 없어요.</p>
       )}
-      {warnings.data?.map((w, i) => (
+      {shown?.map((w, i) => (
         <AlertBanner
           key={i}
           tone={w.severity === 'error' ? 'error' : 'changed'}
           label={w.severity === 'error' ? '충돌' : '경고'}
           action={
-            <Link to={`/changes${query({ date: w.date, group: w.group_ids[0] })}`}>보기</Link>
+            <Link
+              to={`/changes${query({ date: w.date, group: w.group_ids[0], kind: w.period_number && blockOf(w.period_number) ? 'afterschool' : undefined })}`}
+            >
+              보기
+            </Link>
           }
         >
-          {shortDate(w.date)} {w.period_number ? `${w.period_number}교시` : '종일'} — {w.message}
+          {shortDate(w.date)} {w.period_number ? periodName(w.period_number) : '종일'} — {w.message}
         </AlertBanner>
       ))}
     </section>

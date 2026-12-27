@@ -1,5 +1,6 @@
-import type { ChangeValidation } from '@timecode/api'
+import { periodName, type ChangeValidation } from '@timecode/api'
 import { AlertBanner } from '@timecode/ui'
+import { oncePerBlock } from '../../timetable/week'
 
 type Props = {
   ready: boolean
@@ -23,15 +24,15 @@ export function Validation({ ready, isPending, error, data }: Props) {
         <p className="text-sm text-fg-muted">확인하는 중…</p>
       ) : (
         <>
-          {data.conflicts.map((i, n) => (
+          {oncePerBlock(data.conflicts).map((i, n) => (
             <AlertBanner key={`c${n}`} tone="error" label="충돌">
-              {i.period_number && `${i.period_number}교시 — `}
+              {i.period_number && `${periodName(i.period_number)} — `}
               {i.message}
             </AlertBanner>
           ))}
-          {data.warnings.map((i, n) => (
+          {oncePerBlock(data.warnings).map((i, n) => (
             <AlertBanner key={`w${n}`} tone="changed" label="경고">
-              {i.period_number && `${i.period_number}교시 — `}
+              {i.period_number && `${periodName(i.period_number)} — `}
               {i.message}
             </AlertBanner>
           ))}

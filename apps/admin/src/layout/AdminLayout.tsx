@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Navigate, Outlet, useLocation } from 'react-router'
+import type { IssueRead } from '@timecode/api'
 import { LogoMark, cn } from '@timecode/ui'
 import { isAdmin, isSuperAdmin, roleLabel, useLogout, useMe } from '../auth'
 import type { Term } from '../master/api'
 import { currentTerm } from '../master/validate'
 import { Snackbar } from '../schedule/Snackbar'
 import { sessionFetch } from '../session'
+import { oncePerBlock } from '../timetable/week'
 import { FontSizeControl } from './FontSizeControl'
 import { useFontSize } from './useFontSize'
 import { Sidebar } from './Sidebar'
@@ -28,7 +30,7 @@ export function AdminLayout() {
   const warnings = useQuery({
     queryKey: ['admin', 'warnings'],
     // 백엔드 GET /api/warnings (TCB-8). 기간을 안 주면 오늘부터 7일
-    queryFn: () => getJson<unknown[]>('/api/warnings'),
+    queryFn: () => getJson<IssueRead[]>('/api/warnings'),
     enabled: ready,
   })
 
@@ -45,7 +47,7 @@ export function AdminLayout() {
     <Sidebar
       user={{ name: user.name, roleLabel: roleLabel(user), isSuperAdmin: isSuperAdmin(user) }}
       semester={semester && `${semester.code}학기`}
-      warnings={warnings.data?.length}
+      warnings={warnings.data && oncePerBlock(warnings.data).length}
       onLogout={() => logout.mutate()}
       onNavigate={() => setMenuOpen(false)}
       footer={<FontSizeControl {...fontSize} />}

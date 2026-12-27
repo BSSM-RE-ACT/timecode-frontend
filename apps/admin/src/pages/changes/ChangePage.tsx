@@ -1,13 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
-import type {
-  BoardCell,
-  ChangeCreate,
-  ChangeScope,
-  ChangeValidation,
-  FreeTeachersRead,
-} from '@timecode/api'
+import { blockOf } from '@timecode/api'
+import type { BoardCell, ChangeCreate, ChangeScope, ChangeValidation } from '@timecode/api'
 import { Button, cn } from '@timecode/ui'
 import { Page } from '../../layout/Page'
 import {
@@ -18,13 +13,15 @@ import {
   today,
   weekday,
 } from '../../schedule/dates'
-import { query, request } from '../../schedule/http'
+import { request } from '../../schedule/http'
 import { useLockToggle } from '../../schedule/locks'
 import { namesOf } from '../../schedule/names'
 import { useBoard, useScheduleMutation } from '../../schedule/queries'
 import { showSnackbar } from '../../schedule/snackbarStore'
 import { UndoButtons } from '../../schedule/UndoButtons'
 import { useUndo } from '../../schedule/useUndo'
+import { BLOCK_PERIODS, classesOf, PERIODS } from '../../timetable/week'
+import { AfterschoolChange } from './AfterschoolChange'
 import {
   buildChanges,
   dayCells,
@@ -35,16 +32,19 @@ import {
 } from './changeForm'
 import { DaySettings } from './DaySettings'
 import { Field, FieldGroup, IdSelect, inputClass, Segmented } from './fields'
+import { FreeTeacherList } from './FreeTeacherList'
 import { PreviewStrip } from './PreviewStrip'
 import { Validation } from './Validation'
 
-const PERIODS = [1, 2, 3, 4, 5, 6, 7]
-const KINDS: { value: ChangeKind | 'day'; label: string }[] = [
+/** 정규 변경 말고 따로 입력하는 것들 */
+type Special = 'afterschool' | 'day'
+const KINDS: { value: ChangeKind | Special; label: string }[] = [
   { value: 'swap', label: '교체' },
   { value: 'substitute', label: '보강' },
   { value: 'cancel', label: '휴강' },
   { value: 'room', label: '교실변경' },
   { value: 'event', label: '행사' },
+  { value: 'afterschool', label: '방과후' },
   { value: 'day', label: '휴일·교시표' },
 ]
 const SCOPES: { value: ChangeScope; label: string }[] = [
@@ -64,7 +64,7 @@ const CLEARED = {
   roomId: null,
 } satisfies Partial<ChangeForm>
 
-/** 이력·경고 화면의 "보기"가 ?date=&group= 로 들어온다 */
+/** 이력·경고 화면의 "보기"가 ?date=&group=(&kind=afterschool) 로 들어온다 */
 function initialForm(params: URLSearchParams): ChangeForm {
   const param = params.get('date') ?? ''
   const date = /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : nextSchoolDay(today())
@@ -83,16 +83,19 @@ function initialForm(params: URLSearchParams): ChangeForm {
 export function ChangePage() {
   const [params] = useSearchParams()
   const [form, setForm] = useState(() => initialForm(params))
-  const [isDay, setIsDay] = useState(false)
+  const [special, setSpecial] = useState<Special | null>(
+    params.get('kind') === 'afterschool' ? 'afterschool' : null,
+  )
 
   const kindField = (
     <FieldGroup label="종류">
       <Segmented
         options={KINDS}
-        value={isDay ? 'day' : form.kind}
+        value={special ?? form.kind}
         onChange={(kind) => {
-          setIsDay(kind === 'day')
-          if (kind !== 'day') setForm((f) => ({ ...f, ...CLEARED, kind }))
+          const other = kind === 'day' || kind === 'afterschool'
+          setSpecial(other ? kind : null)
+          if (!other) setForm((f) => ({ ...f, ...CLEARED, kind }))
         }}
       />
     </FieldGroup>
@@ -103,8 +106,14 @@ export function ChangePage() {
       description="기본 시간표를 날짜 단위로 덮어써요. 우선순위 휴일 › 교시표 › 전체 › 교사 › 학급 › 기본"
       actions={<UndoButtons />}
     >
-      {isDay ? (
+      {special === 'day' ? (
         <DaySettings kindField={kindField} initialDate={form.date} />
+      ) : special === 'afterschool' ? (
+        <AfterschoolChange
+          kindField={kindField}
+          initialDate={form.date}
+          initialCourse={form.groupId}
+        />
       ) : (
         <ChangeEditor form={form} setForm={setForm} kindField={kindField} />
       )}
@@ -232,7 +241,7 @@ function ChangeEditor({ form, setForm, kindField }: EditorProps) {
               placeholder="학급 선택"
               value={groupId}
               onChange={(id) => patch({ ...CLEARED, groupId: id })}
-              options={board?.groups.map((g) => ({ value: g.id, label: g.code })) ?? []}
+              options={board ? classesOf(board).map((g) => ({ value: g.id, label: g.code })) : []}
             />
           </Field>
         )}
@@ -438,65 +447,6 @@ function PeriodPicker({
   )
 }
 
-/** 그 시간에 비어 있는 교사. 그날 수업이 적은 순서로 온다 */
-function FreeTeacherList({
-  date,
-  period,
-  value,
-  onChange,
-}: {
-  date: string
-  period: number
-  value: number | null
-  onChange: (id: number) => void
-}) {
-  const free = useQuery({
-    queryKey: ['admin', 'free-teachers', date, period],
-    queryFn: () =>
-      request<FreeTeachersRead>(
-        'GET',
-        `/api/free/teachers${query({ date, period_number: period })}`,
-      ),
-  })
-  const teachers = free.data?.periods[0]?.teachers ?? []
-  return (
-    <FieldGroup label="보강 교사 (공강, 그날 수업이 적은 순)">
-      {free.isPending ? (
-        <p className="text-sm text-fg-muted">불러오는 중…</p>
-      ) : free.isError ? (
-        <p className="text-sm text-cancel-fg">공강 교사를 불러오지 못했어요.</p>
-      ) : teachers.length === 0 ? (
-        <p className="text-sm text-fg-muted">이 시간에 비어 있는 교사가 없어요.</p>
-      ) : (
-        <div className="max-h-60 overflow-y-auto rounded-md border border-line-strong">
-          {teachers.map((t) => (
-            <label
-              key={t.id}
-              className={cn(
-                'flex cursor-pointer items-center gap-3 border-b border-line px-3 py-2.5 text-sm text-fg last:border-b-0',
-                value === t.id ? 'bg-subtle font-medium' : 'hover:bg-subtle/60',
-              )}
-            >
-              <input
-                type="radio"
-                name="free-teacher"
-                className="accent-brand-500"
-                checked={value === t.id}
-                onChange={() => onChange(t.id)}
-              />
-              <span>{t.name}</span>
-              <span className="min-w-0 flex-1 truncate text-xs font-normal text-fg-muted">
-                {t.subjects.join(', ')}
-              </span>
-              <span className="text-xs font-normal text-fg-secondary">{t.day_hours}시간</span>
-            </label>
-          ))}
-        </div>
-      )}
-    </FieldGroup>
-  )
-}
-
 function Preview({
   form,
   changes,
@@ -546,7 +496,9 @@ function Preview({
         title={`미리보기 · ${isTeacher ? names.teacher(target) : names.group(target)} ${shortDate(date)}`}
         cells={mine}
         names={names}
-        periods={PERIODS}
+        periods={
+          mine.some((c) => blockOf(c.period_number)) ? [...PERIODS, ...BLOCK_PERIODS] : PERIODS
+        }
         showGroup={isTeacher}
         lockDisabled={!lock.ready || lock.toggle.isPending}
         onToggleLock={

@@ -15,6 +15,17 @@ import type {
   LogRead,
   PeriodSetRead,
 } from '../src/admin-schedule'
+import {
+  AFTERSCHOOL_BLOCKS,
+  blockOf,
+  periodName,
+  type BlockChangeCreate,
+  type CourseRead,
+  type CourseUpdate,
+  type CourseWrite,
+  type SessionWrite,
+} from '../src/afterschool'
+import { AFTERSCHOOL_PERIODS, seedCourses } from './afterschool-seed'
 import sample from './data/sample-timetable.json'
 
 /**
@@ -98,14 +109,16 @@ export class ScheduleDb {
   ops: Op[] = []
   batches: ImportBatchRead[]
   periodSets: PeriodSetRead[]
-  private seq = 100
+  /** 방과후 강좌. 편성은 되돌리기·이력에 넣지 않았다 */
+  courses: CourseRead[] = seedCourses()
+  private seq = 1000
   private readonly user = { id: 1, name: '박서연' }
 
   constructor(readonly today: string) {
     const short = (sample.periods as PeriodSetRead['periods']).slice(0, 4)
     const common = { term_id: sample.term.id, version: 1 }
     this.periodSets = [
-      { id: 1, ...common, name: '기본', periods: sample.periods },
+      { id: 1, ...common, name: '기본', periods: [...sample.periods, ...AFTERSCHOOL_PERIODS] },
       { id: 2, ...common, name: '단축', periods: sample.periods },
       { id: 3, ...common, name: '시험', periods: short },
     ]
@@ -176,6 +189,20 @@ export class ScheduleDb {
       group_id: 2,
       type: 'cancel',
     })
+    // 방과후 예시: 기타 합주(화 방과후1)의 교실 변경
+    const tuesday = addDays(monday, 1)
+    const band = this.courses[2]!
+    const spare = sample.rooms.filter((r) => r.is_special)[3]
+    if (spare && !this.isOff(tuesday))
+      this.seedChange(
+        ...this.pair({
+          date: tuesday,
+          block: 1,
+          group_id: band.id,
+          type: 'room',
+          room_id: spare.id,
+        }),
+      )
     // 되돌리기 스택은 이번 접속에서 한 일만 쓴다. 이력에는 어제 한 일로 보인다
     this.ops.forEach((op) => (op.stack = false))
     this.logs.forEach((log, i) => {
@@ -333,6 +360,28 @@ export class ScheduleDb {
             memo: null,
           })
       }
+    for (const course of this.courses)
+      for (const s of course.sessions) {
+        if (s.weekday !== weekday(date) || date < s.effective_from) continue
+        if (s.effective_to && date > s.effective_to) continue
+        const base = {
+          subject_id: course.id,
+          teacher_ids: s.teachers.map((t) => t.id),
+          room_id: s.room?.id ?? null,
+        }
+        for (const period_number of AFTERSCHOOL_BLOCKS[s.block])
+          if (periods.includes(period_number))
+            cells.push({
+              ...base,
+              base,
+              period_number,
+              group_id: course.id,
+              status: 'normal',
+              locked: false,
+              change_ids: [],
+              memo: null,
+            })
+      }
     const todays = this.changes
       .filter((c) => c.date === date)
       .sort(
@@ -368,21 +417,36 @@ export class ScheduleDb {
   board(week: string | null): BoardRead {
     const monday = week ?? mondayOf(this.today)
     if (weekday(monday) !== 1) throw new MockError(422, 'week는 해당 주 월요일이어야 합니다')
+    const days = [0, 1, 2, 3, 4].map((i) => {
+      const date = addDays(monday, i)
+      return { date, day_off: this.isOff(date), cells: this.cells(date) }
+    })
+    const open = this.courses.filter((c) =>
+      days.some((d) => d.cells.some((cell) => cell.group_id === c.id)),
+    )
     return {
       teachers: sample.teachers.map(({ id, name }) => ({ id, name })),
-      groups: sample.groups.map(({ id, code, name, grade }) => ({
-        id,
-        code,
-        name,
-        grade,
-        parent_ids: [],
-      })),
+      groups: [
+        ...sample.groups.map(({ id, code, name, grade }) => ({
+          id,
+          code,
+          name,
+          type: 'class' as const,
+          grade,
+          parent_ids: [],
+        })),
+        ...open.map(({ id, name, grade }) => ({
+          id,
+          code: name,
+          name,
+          type: 'afterschool' as const,
+          grade,
+          parent_ids: [],
+        })),
+      ],
       rooms: sample.rooms,
-      subjects: sample.subjects,
-      days: [0, 1, 2, 3, 4].map((i) => {
-        const date = addDays(monday, i)
-        return { date, day_off: this.isOff(date), cells: this.cells(date) }
-      }),
+      subjects: [...sample.subjects, ...this.courses.map(({ id, name }) => ({ id, name }))],
+      days,
     }
   }
 
@@ -431,7 +495,10 @@ export class ScheduleDb {
   // ---------- 충돌 검증 ----------
   issues(date: string): IssueRead[] {
     const cells = this.cells(date)
-    const code = (id: number) => sample.groups.find((g) => g.id === id)?.code ?? '?'
+    const code = (id: number) =>
+      sample.groups.find((g) => g.id === id)?.code ??
+      this.courses.find((c) => c.id === id)?.name ??
+      '?'
     const out: IssueRead[] = []
     const add = (kind: IssueCode, message: string, period: number | null, hit: BoardCell[]) => {
       const issue: IssueRead = {
@@ -563,6 +630,8 @@ export class ScheduleDb {
     if (!hasLesson(a)) throw new MockError(422, '옮길 수업이 없습니다')
     if (this.isOff(target.date))
       throw new MockError(422, '공휴일·방학이거나 학기 중이 아닌 날로는 옮길 수 없습니다')
+    if (blockOf(source.period_number) || blockOf(target.period_number))
+      throw new MockError(422, '교체는 정규 1~7교시만 할 수 있습니다')
     if (!this.periodsOf(target.date).includes(target.period_number))
       throw new MockError(422, '그날 교시표에 없는 교시로는 옮길 수 없습니다')
     if (b?.status === 'event') throw new MockError(422, '행사가 있는 칸으로는 옮길 수 없습니다')
@@ -606,6 +675,81 @@ export class ScheduleDb {
       ? [...this.tables.change.values()].filter((c) => c.swap_pair_id === pair)
       : [row]
     rows.forEach((r) => this.set(entity, r, null))
+  }
+
+  // ---------- 방과후 강좌 ----------
+  /** 묶음 변경 = 두 교시의 변경 2건 */
+  private pair({ block, ...rest }: BlockChangeCreate): ChangeCreate[] {
+    const swap_pair_id = crypto.randomUUID()
+    return AFTERSCHOOL_BLOCKS[block].map((period_number) => ({
+      ...rest,
+      period_number,
+      scope: 'group',
+      swap_pair_id,
+    }))
+  }
+  createBlock(data: BlockChangeCreate) {
+    return this.create(this.pair(data))
+  }
+  validateBlock(data: BlockChangeCreate) {
+    return this.validate(this.pair(data))
+  }
+
+  private findCourse(id: number, revision: string) {
+    const course = this.courses.find((c) => c.id === id)
+    if (!course) throw new MockError(404, '방과후 강좌를 찾을 수 없습니다')
+    if (course.revision !== revision) throw new MockError(409, STALE)
+    return course
+  }
+
+  /** id 가 없으면 추가, 있으면 통째로 바꾼다 */
+  saveCourse(id: number | null, data: CourseWrite | CourseUpdate): CourseRead {
+    if (id !== null) this.findCourse(id, 'revision' in data ? data.revision : '')
+    const others = this.courses.filter((c) => c.id !== id)
+    if (others.some((c) => c.name === data.name))
+      throw new MockError(409, '이미 쓰고 있는 이름입니다')
+    const overlap = (a: SessionWrite, b: CourseRead['sessions'][number]) =>
+      a.weekday === b.weekday &&
+      a.block === b.block &&
+      a.effective_from <= (b.effective_to ?? '9999') &&
+      b.effective_from <= a.effective_to
+    const base = this.periodSets[0]!.periods.map((p) => p.number)
+    for (const s of data.sessions) {
+      if (AFTERSCHOOL_BLOCKS[s.block].some((n) => !base.includes(n)))
+        throw new MockError(422, `기본 교시표에 방과후${s.block} 시각을 먼저 등록하세요`)
+      for (const c of others)
+        for (const o of c.sessions.filter((x) => overlap(s, x))) {
+          const teacher = o.teachers.find((t) => s.teacher_ids.includes(t.id))
+          const what = teacher
+            ? `${teacher.name} 선생님`
+            : s.room_id !== null && s.room_id === o.room?.id && `${o.room.name} 교실`
+          if (what)
+            throw new MockError(
+              409,
+              `${'월화수목금'[s.weekday - 1]}요일 ${periodName(AFTERSCHOOL_BLOCKS[s.block][0])}에 ${what}이 '${c.name}'와 겹칩니다`,
+            )
+        }
+    }
+    const course: CourseRead = {
+      id: id ?? Math.max(100, ...this.courses.map((c) => c.id)) + 1,
+      term_id: data.term_id,
+      name: data.name,
+      grade: data.grade,
+      revision: String(++this.seq),
+      sessions: data.sessions.map(({ teacher_ids, room_id, ...s }) => ({
+        ...s,
+        teachers: sample.teachers.filter((t) => teacher_ids.includes(t.id)),
+        room: sample.rooms.find((r) => r.id === room_id) ?? null,
+      })),
+    }
+    this.courses = [...others, course].sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+    return course
+  }
+
+  removeCourse(id: number, revision: string) {
+    this.findCourse(id, revision)
+    this.courses = this.courses.filter((c) => c.id !== id)
+    for (const c of this.changes) if (c.group_id === id) this.tables.change.delete(c.id)
   }
 
   addLock(data: LockCreate) {

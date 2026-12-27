@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { blockOf, periodName } from '@timecode/api'
 import { Button, cn } from '@timecode/ui'
 import { Page } from '../layout/Page'
 import { TABS } from '../layout/nav'
@@ -133,7 +134,20 @@ function PeriodSets({ terms, sets, onDone }: PeriodSetsProps) {
             rowKey={(p) => p.number}
             empty={`${term.code} 학기의 ${name} 교시표가 없어요.`}
             columns={[
-              { label: '교시', className: mono, render: (p) => p.number },
+              {
+                label: '교시',
+                className: mono,
+                render: (p) => (
+                  <>
+                    {p.number}
+                    {blockOf(p.number) && (
+                      <span className="ml-2 font-sans text-xs text-fg-muted">
+                        {periodName(p.number)}
+                      </span>
+                    )}
+                  </>
+                ),
+              },
               { label: '시작', className: mono, render: (p) => p.start_time.slice(0, 5) },
               { label: '끝', className: mono, render: (p) => p.end_time.slice(0, 5) },
             ]}
@@ -216,7 +230,8 @@ function PeriodSetDialog({ term, name, set, onClose, onDone }: PeriodSetDialogPr
       onClose={onClose}
     >
       <p className="text-[13px] leading-[1.5] text-fg-secondary">
-        비워 둔 교시의 수업은 이 교시표를 쓰는 날 시간표에서 빠져요.
+        비워 둔 교시의 수업은 이 교시표를 쓰는 날 시간표에서 빠져요. 8·9교시는 방과후1, 10·11교시는
+        방과후2예요.
       </p>
       <div className="flex flex-col gap-2">
         {rows.map((row) => (

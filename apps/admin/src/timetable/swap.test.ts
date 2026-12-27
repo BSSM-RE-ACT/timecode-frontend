@@ -41,6 +41,7 @@ function make(mon: BoardCell[], tue: BoardCell[] = []): BoardRead {
       id,
       code: `1-${id}`,
       name: `1학년 ${id}반`,
+      type: 'class' as const,
       grade: 1,
       parent_ids: [],
     })),
@@ -175,4 +176,13 @@ describe('toChanges', () => {
     ])
     expect(toChanges(b, at(MON, 1), at(TUE, 1), 'p').map((c) => c.type)).toEqual(['cancel', 'swap'])
   })
+})
+
+it('방과후 칸은 교체에서 빠진다', () => {
+  const b = make([cell(1, 1, 1, 1), cell(8, 2, 2, 9)])
+  expect(check(b, at(MON, 1), at(MON, 8))).toMatchObject({ ok: false })
+  expect(check(b, at(MON, 8, 2), at(MON, 2, 2))).toMatchObject({ ok: false })
+  expect([...checkWeek(b, indexBoard(b), at(MON, 1)).keys()].some((k) => k.includes('|8|'))).toBe(
+    false,
+  )
 })

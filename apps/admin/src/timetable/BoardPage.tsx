@@ -10,6 +10,7 @@ import { LoadError, Skeleton } from './States'
 import { SwapPanel } from './SwapPanel'
 import { TipLayer } from './TipLayer'
 import { useSaveSwap } from './useSaveSwap'
+import { classesOf, columnsOf } from './week'
 import { useSwapDraft } from './useSwapDraft'
 import { useWeek } from './useWeek'
 import { WeekNav } from './WeekNav'
@@ -25,12 +26,13 @@ export function BoardPage() {
 
   const shown = draft.preview ?? board
   const index = useMemo(() => (shown ? indexBoard(shown) : null), [shown])
-  const grades = [...new Set(board?.groups.map((g) => g.grade))].sort()
+  const grades = board ? [...new Set(classesOf(board).flatMap((g) => g.grade ?? []))].sort() : []
 
   const rows = useMemo(() => {
     if (!board || !index) return null
-    const groups = board.groups.filter((g) => !grade || g.grade === grade)
-    const ids = new Set(groups.map((g) => g.id))
+    const inGrade = (g: { grade: number | null }) => !grade || g.grade === grade
+    const groups = classesOf(board).filter(inGrade)
+    const ids = new Set(board.groups.filter(inGrade).map((g) => g.id))
     // 학년을 고르면 이번 주에 그 학년 수업이 있는 교사만
     const teaches = (id: number) =>
       [...(index.byTeacher.get(id)?.values() ?? [])].some((cs) =>
@@ -48,6 +50,7 @@ export function BoardPage() {
   const section = shown &&
     index && {
       days: shown.days,
+      periods: columnsOf(shown),
       index,
       source: draft.source,
       target: draft.target,

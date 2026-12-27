@@ -32,7 +32,16 @@ export type BoardDay = { date: string; day_off: boolean; cells: BoardCell[] }
 
 export type BoardRead = {
   teachers: { id: number; name: string }[]
-  groups: { id: number; code: string; name: string; grade: number; parent_ids: number[] }[]
+  groups: {
+    id: number
+    code: string
+    name: string
+    /** afterschool = 방과후 강좌. 그 주에 열리는 것만 온다 */
+    type: 'class' | 'major' | 'elective' | 'afterschool'
+    /** 강좌는 전 학년이면 null */
+    grade: number | null
+    parent_ids: number[]
+  }[]
   rooms: { id: number; name: string; is_special: boolean }[]
   subjects: { id: number; name: string }[]
   /** 월~금 */

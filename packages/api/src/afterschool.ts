@@ -10,6 +10,9 @@ export function blockOf(period: number): BlockNumber | null {
   return BLOCK_NUMBERS.find((n) => AFTERSCHOOL_BLOCKS[n].some((p) => p === period)) ?? null
 }
 
+/** 묶음의 두 번째 교시. 두 교시는 내용이 같아서 표와 목록에는 첫 교시만 보여 준다 */
+export const isBlockEnd = (period: number | null) => period === 9 || period === 11
+
 /** 3 → '3교시', 8 → '방과후1' */
 export function periodName(period: number) {
   const block = blockOf(period)
@@ -26,6 +29,36 @@ export type CourseSession = {
   effective_to: string | null
   teachers: Named[]
   room: Named | null
+}
+
+export type SessionWrite = {
+  weekday: number
+  block: BlockNumber
+  effective_from: string
+  effective_to: string
+  teacher_ids: number[]
+  room_id: number | null
+}
+export type CourseWrite = {
+  term_id: number
+  name: string
+  grade: number | null
+  sessions: SessionWrite[]
+}
+/** 조회한 revision을 그대로 보낸다. 그사이 바뀌었으면 409 */
+export type CourseUpdate = CourseWrite & { revision: string }
+
+/** 휴강·보강·교실변경. 두 교시에 같은 변경이 함께 저장된다 */
+export type BlockChangeCreate = {
+  date: string
+  block: BlockNumber
+  group_id: number
+  type: 'cancel' | 'substitute' | 'room'
+  /** 팀티칭에서 빠지는 교사 */
+  teacher_id?: number | null
+  new_teacher_id?: number | null
+  room_id?: number | null
+  memo?: string | null
 }
 
 export type CourseRead = {

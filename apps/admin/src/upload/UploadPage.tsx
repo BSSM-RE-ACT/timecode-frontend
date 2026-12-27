@@ -236,7 +236,12 @@ function ConfirmText({ sheets }: { sheets: PreviewSheet[] }) {
           날짜는 그대로예요.
         </p>
       )}
-      {sheets.some((s) => s.name !== '기본시간표') && (
+      {sheets.some((s) => s.name === '방과후') && (
+        <p>
+          파일에 있는 방과후 강좌는 시작일부터 새 내용으로 바뀌어요. 파일에 없는 강좌는 그대로예요.
+        </p>
+      )}
+      {sheets.some((s) => !['기본시간표', '방과후'].includes(s.name)) && (
         <p>기준 데이터는 추가하거나 고치기만 하고, 파일에 없는 항목을 지우지는 않아요.</p>
       )}
     </div>

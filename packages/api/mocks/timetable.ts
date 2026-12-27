@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { AFTERSCHOOL_PERIODS } from './afterschool'
+import { AFTERSCHOOL_PERIODS } from './afterschool-seed'
 import { isMockTeacherLoggedIn } from './auth'
 import sample from './data/sample-timetable.json'
 

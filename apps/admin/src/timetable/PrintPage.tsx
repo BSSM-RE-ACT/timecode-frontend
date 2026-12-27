@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router'
-import type { BoardRead } from '@timecode/api'
+import { blockOf, periodName, type BoardRead } from '@timecode/api'
 import { Button, cn } from '@timecode/ui'
 import { TABS } from '../layout/nav'
 import { Page } from '../layout/Page'
@@ -8,10 +8,17 @@ import { dayName } from '../schedule/dates'
 import { useBoard } from '../schedule/queries'
 import { indexBoard, slotKey, type BoardIndex } from './board'
 import { Select } from './Select'
-import { parseTargets, printUrl, sheetCells, type SheetCell, type SheetTarget } from './sheet'
+import {
+  parseTargets,
+  printUrl,
+  sheetCells,
+  sheetPeriods,
+  type SheetCell,
+  type SheetTarget,
+} from './sheet'
 import { LoadError, Skeleton } from './States'
 import { useWeek } from './useWeek'
-import { PERIODS, weekLabel } from './week'
+import { classesOf, weekLabel } from './week'
 import { WeekNav } from './WeekNav'
 
 const KEEP_COLOR = '[print-color-adjust:exact]'
@@ -66,7 +73,7 @@ export function PrintPage() {
                 onChange={(e) => add('group', e.target.value)}
               >
                 <option value="">학급 추가</option>
-                {board.groups.map((g) => (
+                {classesOf(board).map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
                   </option>
@@ -131,6 +138,7 @@ type SheetProps = {
 
 function Sheet({ name, board, index, target, week }: SheetProps) {
   const cells = sheetCells(board, target)
+  const periods = sheetPeriods(cells)
   return (
     <section className="break-after-page last:break-after-auto">
       <header className="mb-3 flex items-baseline justify-between">
@@ -141,7 +149,7 @@ function Sheet({ name, board, index, target, week }: SheetProps) {
       </header>
       <table className="w-full table-fixed border-collapse text-fg print:w-[calc(100%-1px)]">
         <colgroup>
-          <col className="w-12" />
+          <col className="w-14" />
         </colgroup>
         <thead>
           <tr>
@@ -159,10 +167,18 @@ function Sheet({ name, board, index, target, week }: SheetProps) {
           </tr>
         </thead>
         <tbody>
-          {PERIODS.map((n) => (
+          {periods.map((n) => (
             <tr key={n}>
-              <th scope="row" className="h-[21mm] border border-line-strong font-mono text-sm">
-                {n}
+              <th
+                scope="row"
+                className={cn(
+                  'border border-line-strong',
+                  // 방과후 줄이 붙어도 A4 가로 한 장에 들어가야 한다
+                  periods.length > 7 ? 'h-[17mm]' : 'h-[21mm]',
+                  blockOf(n) ? 'text-xs font-medium' : 'font-mono text-sm',
+                )}
+              >
+                {blockOf(n) ? periodName(n) : n}
               </th>
               {board.days.map((d) => {
                 const list = cells.get(slotKey(d.date, n)) ?? []
@@ -210,7 +226,7 @@ function SheetLesson({
   const original = !base
     ? null
     : kind === 'teacher'
-      ? `${index.groupCode(cell.group_id)} ${index.subjectName(base.subject_id)}`
+      ? `${blockOf(cell.period_number) ? '' : `${index.groupCode(cell.group_id)} `}${index.subjectName(base.subject_id)}`
       : onlyRoom
         ? index.roomName(base.room_id)
         : index.lessonText(base)
@@ -228,7 +244,7 @@ function SheetLesson({
   const who =
     kind === 'group'
       ? cell.teacher_ids.map(index.teacherName).join(', ')
-      : index.groupCode(cell.group_id)
+      : !blockOf(cell.period_number) && index.groupCode(cell.group_id)
   return (
     <>
       <p className="text-[15px] leading-tight font-bold">{index.subjectName(cell.subject_id)}</p>

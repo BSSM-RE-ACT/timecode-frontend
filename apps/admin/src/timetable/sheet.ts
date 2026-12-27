@@ -1,5 +1,6 @@
-import type { BoardCell, BoardRead, ChangeRead } from '@timecode/api'
+import { blockOf, type BoardCell, type BoardRead, type ChangeRead } from '@timecode/api'
 import { hasLesson, slotKey } from './board'
+import { BLOCK_PERIODS, PERIODS } from './week'
 
 export type SheetTarget = { kind: 'group' | 'teacher'; id: number }
 /** 인쇄 시간표 한 칸. lost = 원래 맡던 수업이 다른 시간·교사로 넘어가 빈 칸 */
@@ -27,6 +28,12 @@ export function sheetCells(board: BoardRead, target: SheetTarget): Map<string, S
   }
   return result
 }
+
+/** 인쇄할 줄. 방과후 수업이 있으면 방과후1·2가 붙는다 */
+export const sheetPeriods = (cells: Map<string, SheetCell[]>) =>
+  [...cells.values()].some((list) => list.some((x) => blockOf(x.cell.period_number)))
+    ? [...PERIODS, ...BLOCK_PERIODS]
+    : PERIODS
 
 const parseIds = (value: string | null) => [
   ...new Set(

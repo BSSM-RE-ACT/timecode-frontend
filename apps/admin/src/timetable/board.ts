@@ -79,7 +79,11 @@ export function indexBoard(board: BoardRead) {
 
 /** 칸에 마우스를 올렸을 때: 바뀐 칸이면 원래 수업까지 */
 export function cellTip(ix: BoardIndex, cell: PlacedCell, slot: string): string {
-  const where = [ix.groupCode(cell.group_id), ix.roomName(cell.room_id)].filter(Boolean).join(' · ')
+  // 방과후 강좌는 그룹 이름이 곧 과목 이름이라 한 번만 적는다
+  const group = ix.groupCode(cell.group_id)
+  const where = [group !== ix.subjectName(cell.subject_id) && group, ix.roomName(cell.room_id)]
+    .filter(Boolean)
+    .join(' · ')
   const lock = cell.locked ? ' · 고정' : ''
   if (cell.status === 'cancelled')
     return `${slot} · 휴강${lock}\n원래 ${ix.lessonText(cell.base)}\n${where}`

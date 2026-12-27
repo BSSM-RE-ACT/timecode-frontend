@@ -53,6 +53,7 @@ export const TABS = {
     { to: '/master/roster', label: '교직원 명단' },
     { to: '/master/rooms', label: '교실' },
     { to: '/master/groups', label: '학급' },
+    { to: '/master/afterschool', label: '방과후 강좌' },
     { to: '/master/subjects', label: '과목' },
     { to: '/master/periods', label: '교시표 · 휴일' },
     { to: '/master/terms', label: '학기' },

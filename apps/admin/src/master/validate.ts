@@ -1,6 +1,9 @@
+import { AFTERSCHOOL_BLOCKS, BLOCK_NUMBERS } from '@timecode/api'
+
 /** 기준 데이터 입력 검증. 최종 검증은 서버가 하고, 여기서는 저장 전에 바로 알려 준다. */
 
-export const MAX_PERIOD = 7
+/** 정규 1~7교시 + 방과후1(8·9교시) + 방과후2(10·11교시) */
+export const MAX_PERIOD = 11
 export const SCHOOL_DOMAIN = '@bssm.hs.kr'
 
 export type PeriodTime = { number: number; start_time: string; end_time: string }
@@ -17,6 +20,11 @@ export function checkPeriods(rows: readonly PeriodTime[]): string | null {
     if (previous && row.start_time < previous.end_time)
       return `${row.number}교시가 ${previous.number}교시와 겹쳐요.`
     previous = row
+  }
+  for (const n of BLOCK_NUMBERS) {
+    const [a, b] = AFTERSCHOOL_BLOCKS[n]
+    const count = filled.filter((r) => r.number === a || r.number === b).length
+    if (count === 1) return `방과후${n}은 ${a}·${b}교시를 모두 입력해 주세요.`
   }
   return null
 }
