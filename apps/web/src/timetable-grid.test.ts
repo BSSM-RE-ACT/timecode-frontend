@@ -4,6 +4,7 @@ import {
   changeSentence,
   countHours,
   findLunch,
+  holidayNames,
   nowLessons,
   periodLabel,
   readGridDays,
@@ -131,6 +132,19 @@ it('주말은 수업이 있을 때만 보여 준다', () => {
     ],
   })
   expect(visibleDays(days).map(({ date }) => date)).toEqual(['2026-11-20', '2026-11-21'])
+})
+
+it('휴일 이름을 읽고, 예전 응답처럼 없으면 비워 둔다', () => {
+  const days = readGridDays({
+    days: [
+      { date: '2026-12-31', cells: [cell(1, '국어')], holiday: null },
+      { date: '2027-01-01', cells: [], holiday: '신정' },
+      { date: '2027-01-02', cells: [] },
+    ] as Parameters<typeof readGridDays>[0]['days'],
+  })
+  expect(days.map(({ holiday }) => holiday)).toEqual([undefined, '신정', undefined])
+  expect(holidayNames(days)).toBe('신정')
+  expect(holidayNames(days.slice(0, 1))).toBeUndefined()
 })
 
 it('교시 시각에서 점심시간을 찾고, 잘못된 응답은 거부한다', () => {

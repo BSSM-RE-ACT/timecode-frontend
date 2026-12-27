@@ -198,8 +198,9 @@ export function WeeklyGrid({
   onSelect,
 }: Props) {
   const isGroup = target === 'groups'
-  const columns = days.map(({ date, lessons }) => ({
+  const columns = days.map(({ date, lessons, holiday }) => ({
     date,
+    holiday: lessons.length === 0 ? holiday : undefined,
     // 선생님·교실 표는 빈 시간을 찾기 쉽도록 교시마다 칸을 나눈다
     blocks: isGroup ? toBlocks(lessons, lunch?.after ?? null) : toSlots(lessons),
   }))
@@ -209,6 +210,8 @@ export function WeeklyGrid({
     ...(hasAfterschool ? BLOCK_NUMBERS.map((block) => AFTERSCHOOL_BLOCKS[block][0]) : []),
   ]
   const nowPeriod = currentPeriod(periods, now.time)?.number
+  // 휴일은 하루를 한 칸으로 묶는다. 학급 표는 점심 줄에서 한 번 끊는다
+  const splitAfter = isGroup && lunch ? rows.indexOf(lunch.after) + 1 : 0
 
   return (
     <table className="mt-4 w-full table-fixed border-separate border-spacing-0 text-left md:mt-5">
@@ -274,7 +277,7 @@ export function WeeklyGrid({
         </tr>
       </thead>
       <tbody>
-        {rows.map((period) => {
+        {rows.map((period, row) => {
           const time = periods.find(({ number }) => number === period)
           const afterschool = blockOf(period)
           return [
@@ -304,7 +307,22 @@ export function WeeklyGrid({
                   </span>
                 )}
               </th>
-              {columns.map(({ date, blocks }) => {
+              {columns.map(({ date, blocks, holiday }) => {
+                if (holiday) {
+                  if (row !== 0 && row !== splitAfter) return null
+                  return (
+                    <td
+                      key={date}
+                      rowSpan={row === 0 && splitAfter ? splitAfter : rows.length - row}
+                      className={cn(
+                        'border-b border-line bg-subtle px-1 pt-2 text-center align-top text-xs leading-[1.4] font-medium wrap-anywhere text-fg-secondary md:pt-3 md:text-sm',
+                        isGroup ? 'border-l border-l-line/60 md:border-l-0' : 'md:border-l',
+                      )}
+                    >
+                      {row === 0 ? holiday : <span className="sr-only">{holiday}</span>}
+                    </td>
+                  )
+                }
                 const block = blocks.find(({ start, end }) => start <= period && period <= end)
                 const isToday = date === now.date
                 if (!block)

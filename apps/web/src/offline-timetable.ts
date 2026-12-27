@@ -52,6 +52,7 @@ export function loadLastWeek(): Snapshot | null {
         !Number.isInteger(offset) ||
         offset < 0 ||
         offset > 6 ||
+        (day.holiday !== undefined && typeof day.holiday !== 'string') ||
         !Array.isArray(day.lessons) ||
         !day.lessons.every(isLesson)
       )

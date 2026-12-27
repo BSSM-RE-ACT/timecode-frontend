@@ -204,7 +204,8 @@ export function TodayPage({ selectedClass, unread, onOpenSettings }: Props) {
   const nextDay = laterThisWeek ?? nextWeek.data?.gridDays.find(hasLessons)
 
   const lunchAfter = findLunch(periods)?.after ?? null
-  const slots = toSlots(days?.find(({ date }) => date === now.date)?.lessons ?? [])
+  const todayInfo = days?.find(({ date }) => date === now.date)
+  const slots = toSlots(todayInfo?.lessons ?? [])
   const nowPeriod = currentPeriod(periods, now.time)
   const current = slots.find(
     ({ start, end }) => nowPeriod && start <= nowPeriod.number && nowPeriod.number <= end,
@@ -250,7 +251,12 @@ export function TodayPage({ selectedClass, unread, onOpenSettings }: Props) {
         ) : !days ? (
           <TimetableStatus shape="list" error={query.error} onRetry={() => void query.refetch()} />
         ) : slots.length === 0 ? (
-          <StateMessage mark className="md:min-h-[320px]" title="오늘은 수업이 없어요" />
+          <StateMessage
+            mark
+            className="md:min-h-[320px]"
+            title="오늘은 수업이 없어요"
+            description={todayInfo?.holiday}
+          />
         ) : (
           <ul className="border-t border-line md:border-t-0">
             {slots.map((block) => (

@@ -16,6 +16,7 @@ import type { StudentLayoutContext } from '../components/StudentLayout'
 import { TimetableStatus } from '../components/WeeklyQueryStatus'
 import { WeekNavigation } from '../components/WeekNavigation'
 import { fetchTargets, retryWeeklyRequest, WeeklyRequestError } from '../timetable-targets'
+import { holidayNames } from '../timetable-grid'
 import { useNow } from '../use-now'
 import {
   useClassGroup,
@@ -202,7 +203,14 @@ export function ComparePage() {
 
     const days = compareDays(first.data.gridDays, second.data.gridDays)
     if (days.every(({ off }) => off))
-      return <StateMessage mark className="mt-4" title="이 주에는 수업이 없어요" />
+      return (
+        <StateMessage
+          mark
+          className="mt-4"
+          title="이 주에는 수업이 없어요"
+          description={holidayNames(days)}
+        />
+      )
 
     const day =
       days.find(({ date }) => date === pickedDay) ??
@@ -235,7 +243,7 @@ export function ComparePage() {
           </div>
           <div className="mt-3">
             {day.off ? (
-              <StateMessage mark title="둘 다 수업이 없는 날이에요" />
+              <StateMessage mark title="둘 다 수업이 없는 날이에요" description={day.holiday} />
             ) : (
               <CompareDayTable day={day} kind={kind} names={names} />
             )}
