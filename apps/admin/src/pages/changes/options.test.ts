@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import type { BoardCell, BoardRead, CellRef } from '@timecode/api'
 import { findCell, indexBoard, refKey } from '../../timetable/board'
 import { applySwap, type SwapCheck } from '../../timetable/swap'
-import { findOptions } from './options'
+import { crossesLunch, findOptions, previewOf, suggest } from './options'
 
 const MON = '2026-11-16'
 const NEXT = '2026-11-23'
@@ -85,4 +85,36 @@ it('이어진 두 시간은 마지막 교시를 눌러도 그 앞 칸부터 놓�
   const b = board([cell(1, 1, 1), cell(2, 1, 1)])
   const option = find(b, [at(1), at(2)])(at(7))
   expect(option.ok && option.start.period_number).toBe(6)
+})
+
+it('점심(4·5교시 사이)에 걸치는지 안다', () => {
+  expect([3, 4, 5].map((n) => crossesLunch(at(n), 2))).toEqual([false, true, false])
+  expect(crossesLunch(at(4), 1)).toBe(false)
+})
+
+it('추천은 바로 되는 가까운 칸부터, 같은 과목과 점심에 걸치는 칸은 뒤로', () => {
+  const b = board([cell(1, 1, 1), cell(2, 1, 1), cell(3, 1, 3), cell(4, 1, 4), cell(5, 1, 1)])
+  const sources = [at(1), at(2)]
+  const mine = new Set(sources.map(refKey))
+  const cells = CELLS.filter((c) => !mine.has(refKey(c)))
+  const options = findOptions({ board: b, ix: indexBoard(b), sources, cells, answers: [] })
+  const starts = suggest(b, sources, options).map((o) => [o.start.date, o.start.period_number])
+  expect(starts).toEqual([
+    [MON, 3],
+    [MON, 6],
+    [NEXT, 1],
+  ])
+})
+
+it('바뀐 뒤 모습에서 수업마다 원래 있던 칸을 알려 준다', () => {
+  const b = board([cell(1, 1, 1), cell(2, 1, 2), cell(3, 1, 3), cell(1, 2, 2)])
+  const option = find(b)(at(2))
+  if (!option.ok) throw new Error(option.reason)
+  const { board: after, from } = previewOf(b, option.pairs)
+  for (const n of [1, 2, 3]) {
+    const now = findCell(after, at(n))
+    if (now?.status !== 'cancelled')
+      expect(findCell(b, from.get(refKey(at(n)))!)?.subject_id).toBe(now?.subject_id)
+  }
+  expect(from.get(refKey(at(2)))).toEqual(at(1))
 })

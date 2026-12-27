@@ -20,7 +20,9 @@ import { CancelDialog } from './CancelDialog'
 import { hasLesson } from './changeForm'
 import { dateParam } from './dateParam'
 import { EditDialog } from './EditDialog'
-import { PickBar, type Action } from './PickBar'
+import { LOOK, type Look } from './look'
+import { optionCrossesLunch } from './options'
+import { Legend, PickBar, type Action } from './PickBar'
 import { PopupMenu, type MenuItem } from './PopupMenu'
 import { RangeDialog } from './RangeDialog'
 import { SubstituteDialog } from './SubstituteDialog'
@@ -74,7 +76,8 @@ export function TimetablePage() {
   const picking = !!pick && !open
   useEffect(() => {
     if (!picking) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPick(null)
+    const onKey = (e: KeyboardEvent) =>
+      e.key === 'Escape' && setPick((p) => (p?.target ? { ...p, target: null } : null))
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [picking])
@@ -98,7 +101,7 @@ export function TimetablePage() {
   const isSource = (ref: CellRef) => swap.sources.some((s) => sameRef(s, ref))
   const onCell = (ref: CellRef) => {
     swap.resetError()
-    if (pick && isSource(ref)) return clear()
+    if (pick && isSource(ref)) return pick.target ? setPick({ ...pick, target: null }) : clear()
     setPick(pick && swap.movable ? { ...pick, target: ref } : pickOf(ref))
   }
 
@@ -167,21 +170,38 @@ export function TimetablePage() {
         group: pick.cell.group_id,
         dayOff: d.day_off,
       }))
-  const grid = pick ? swap.board : board
+  /** 바꿀 칸을 고르면 저장한 뒤의 모습을 미리 보여 준다 */
+  const grid = pick ? (swap.preview?.board ?? swap.board) : board
   const label = (ref: CellRef) =>
     `${index?.groupCode(ref.group_id)} ${slotLabel(ref.date, ref.period_number)}`
   /** 고른 수업을 기준으로 칸을 어떻게 보일지 */
   const stateOf = (ref: CellRef): CellState => {
     if (!pick) return {}
+    const from = swap.preview?.from.get(refKey(ref))
+    if (from) {
+      const day =
+        from.date === ref.date ? '' : `${dayName(from.date)} ${Number(from.date.slice(8))}일 `
+      const note = `${day}${from.period_number}교시에서`
+      const empty = !hasLesson(grid && findCell(grid, ref))
+      return { look: isSource(from) ? 'source' : 'moved', note: empty ? undefined : note }
+    }
     if (isSource(ref)) return { look: 'source' }
     if (!swap.movable) return {}
-    if (swap.targets.some((t) => sameRef(t, ref))) return { look: 'target' }
-    if (swap.vias.some((t) => sameRef(t, ref))) return { look: 'mate' }
+    // 미리 보는 동안에는 바뀐 칸만 눈에 띄게 하고, 다른 칸은 눌러서 바로 바꿔 볼 수 있게만 둔다
+    if (swap.preview) return {}
     const o = swap.options?.get(refKey(ref))
     if (!o?.ok) return { look: 'dim', reason: o?.reason }
     const mates = new Set(o.pairs.map((p) => p.source.group_id)).size - 1
-    const note = o.kind === 'chain' ? '세 수업 돌리기' : mates > 0 ? `+${mates}반 함께` : undefined
-    return { look: 'open', note }
+    const lunch = optionCrossesLunch(o, swap.sources.length)
+    const moving = o.kind === 'chain' ? '세 수업' : mates > 0 ? `+${mates}반` : ''
+    return {
+      look: o.kind === 'swap' || o.kind === 'move' ? 'open' : 'wide',
+      note: lunch
+        ? moving
+          ? `${moving} · 점심 걸침`
+          : '점심에 걸쳐요'
+        : moving && `${moving} ${o.kind === 'chain' ? '이동' : '함께'}`,
+    }
   }
   const anyChange = lines.some(
     (l) =>
@@ -200,9 +220,11 @@ export function TimetablePage() {
     <Page
       title="시간표 변경"
       description={
-        pick && swap.movable
-          ? '옮길 칸을 누르세요. 파란 칸은 바로 바꿀 수 있어요.'
-          : '바꿀 수업을 누르세요.'
+        !pick || !swap.movable
+          ? '바꿀 수업을 누르세요.'
+          : swap.option
+            ? '바뀐 뒤 모습이에요. 맞으면 저장, 아니면 다른 칸을 누르세요.'
+            : '어디로 옮길까요? 추천을 누르거나 표에서 칸을 누르세요.'
       }
       actions={
         <Button
@@ -290,6 +312,10 @@ export function TimetablePage() {
         </div>
       )}
 
+      {pick && swap.movable && !swap.loading && (
+        <Legend counts={swap.counts} preview={!!swap.preview} />
+      )}
+
       {boardQuery.isError ? (
         <LoadError error={boardQuery.error} onRetry={() => boardQuery.refetch()} />
       ) : !board || !index || !grid ? (
@@ -310,7 +336,7 @@ export function TimetablePage() {
                   scope="col"
                   className="sticky left-0 z-20 border-b border-line-strong bg-canvas text-[13px] font-medium text-fg-secondary"
                 >
-                  {pick ? '날' : '반'}
+                  {pick ? `${index.groupCode(pick.cell.group_id)}반` : '반'}
                 </th>
                 {PERIODS.map((n) => (
                   <th
@@ -462,8 +488,8 @@ function weekName(date: string) {
 }
 
 type CellState = {
-  look?: 'source' | 'target' | 'mate' | 'open' | 'dim'
-  /** 맞바꾸기 말고 다른 방법이면 그 이름 */
+  look?: Look
+  /** 함께 움직이는 수업, 점심에 걸치는지, 바뀐 뒤에는 어디서 온 수업인지 */
   note?: string
   /** 바꿀 수 없는 이유 */
   reason?: string
@@ -509,14 +535,18 @@ function CellButton({
   const subject = board.subjects.find((s) => s.id === cell?.subject_id)?.name ?? ''
   const teachers =
     cell?.teacher_ids.map((id) => board.teachers.find((t) => t.id === id)?.name ?? '?') ?? []
-  const kind = mark && mark !== '휴강' && mark !== '행사' ? mark : null
+  // 미리 보는 칸은 아직 저장한 변경이 아니다
+  const kind =
+    mark && mark !== '휴강' && mark !== '행사' && look !== 'moved' && look !== 'source'
+      ? mark
+      : null
   const text = !cell
     ? ''
     : cell.status === 'event'
       ? (cell.memo ?? '행사')
       : lesson
         ? subject
-        : mark === '교체'
+        : mark === '교체' || look === 'moved'
           ? '빈 시간'
           : '휴강'
   return (
@@ -525,7 +555,7 @@ function CellButton({
       disabled={dayOff}
       data-tip={tip && kind && !look ? `${tip}\n${TIP[kind]}` : tip}
       data-look={look}
-      aria-pressed={look === 'source' || look === 'target'}
+      aria-pressed={look === 'source'}
       aria-label={`${label} ${text || '빈 칸'} ${lesson ? teachers.join(', ') : ''}${kind ? ` · ${kind}` : ''}${note ? ` · ${note}` : ''}`}
       onClick={() => onClick(cellRef)}
       className={cn(
@@ -533,37 +563,38 @@ function CellButton({
         small
           ? 'h-[60px] rounded-cell px-2.5 text-[13px] leading-[1.35]'
           : 'h-16 px-2.5 text-[13px]',
-        look === 'source'
-          ? 'bg-fg text-white'
-          : look === 'target' || look === 'mate' || (look === 'open' && !note)
-            ? 'bg-brand-50'
-            : mark
-              ? 'bg-changed-bg'
-              : dayOff
-                ? 'bg-subtle'
-                : 'hover:bg-subtle',
-        mark && look !== 'source' && 'inset-shadow-[2px_0_0_var(--color-changed)]',
-        look === 'mate' && 'outline-1 -outline-offset-1 outline-brand-500',
-        look === 'target' && 'outline-2 -outline-offset-2 outline-brand-500',
-        look === 'dim' && 'opacity-40',
+        look ? LOOK[look] : mark ? 'bg-changed-bg' : dayOff ? 'bg-subtle' : 'hover:bg-subtle',
+        look === 'open' && 'hover:bg-brand-500/25',
+        look === 'wide' && 'hover:bg-brand-50',
+        look === 'dim' && 'cursor-default',
+        mark &&
+          (!look || look === 'open' || look === 'wide') &&
+          'inset-shadow-[2px_0_0_var(--color-changed)]',
       )}
     >
       <span
-        className={cn(
-          'w-full truncate font-medium',
-          cell && !lesson && look !== 'source' && 'text-changed-fg',
-        )}
+        className={cn('w-full truncate font-medium', cell && !lesson && !look && 'text-changed-fg')}
       >
-        {text || (look === 'open' && <span className="text-fg-muted">빈 시간</span>)}
+        {text ||
+          ((look === 'open' || look === 'wide' || look === 'moved') && (
+            <span className="text-fg-muted">빈 시간</span>
+          ))}
       </span>
       {cell && (lesson || cell.locked) && (
         <span
-          className={cn('w-full truncate', look !== 'source' && 'text-fg-secondary', 'text-xs')}
+          className={cn(
+            'w-full truncate text-xs',
+            look !== 'source' && look !== 'dim' && 'text-fg-secondary',
+          )}
         >
           {[lesson && teachers.join(', '), cell.locked && '고정'].filter(Boolean).join(' · ')}
         </span>
       )}
-      {note && <span className="text-[10px] text-brand-600">{note}</span>}
+      {note && (
+        <span className={cn('w-full truncate text-[11px]', look !== 'source' && 'text-brand-600')}>
+          {note}
+        </span>
+      )}
     </button>
   )
 }

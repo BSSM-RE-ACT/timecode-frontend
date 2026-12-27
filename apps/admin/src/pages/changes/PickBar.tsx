@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Button, cn } from '@timecode/ui'
 import type { CellRef } from '@timecode/api'
-import { shortDate } from '../../schedule/dates'
+import { dayName, shortDate } from '../../schedule/dates'
 import { findCell, refKey } from '../../timetable/board'
 import { classesOf, slotLabel } from '../../timetable/week'
 import { MemoInput, More, TogetherCheck } from './ChangeDialog'
 import { hasLesson } from './changeForm'
 import { CheckLine } from './CheckLine'
+import { LOOK } from './look'
+import { targetsOf } from './cellChange'
 import type { Kind } from './options'
 import type { MenuItem } from './PopupMenu'
 import { periodRange } from './text'
@@ -25,12 +27,39 @@ type Props = {
   onClose: () => void
 }
 
-const KINDS: { kind: Kind; label: string }[] = [
-  { kind: 'swap', label: '맞바꾸기' },
-  { kind: 'move', label: '빈 시간으로' },
-  { kind: 'chain', label: '세 수업 돌리기' },
-  { kind: 'together', label: '다른 반도 함께' },
-]
+/** 표의 칸 색이 무엇을 뜻하는지, 그런 칸이 몇 개인지 */
+export function Legend({ counts, preview }: { counts: Record<Kind, number>; preview: boolean }) {
+  const item = 'flex items-center gap-1.5'
+  if (preview)
+    return (
+      <ul className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-fg-secondary">
+        <li className={item}>
+          <i className={cn('size-4 rounded-sm', LOOK.source)} />
+          고른 수업
+        </li>
+        <li className={item}>
+          <i className={cn('size-4 rounded-sm', LOOK.moved)} />
+          자리가 바뀐 수업
+        </li>
+      </ul>
+    )
+  return (
+    <ul className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-fg-secondary">
+      <li className={item}>
+        <i className={cn('size-4 rounded-sm', LOOK.open)} />
+        바로 바꿀 수 있어요 {counts.swap + counts.move}칸
+      </li>
+      <li className={item}>
+        <i className={cn('size-4 rounded-sm', LOOK.wide)} />
+        다른 수업도 함께 움직여요 {counts.chain + counts.together}칸
+      </li>
+      <li className={item}>
+        <i className={cn('size-4 rounded-sm', LOOK.dim)} />
+        바꿀 수 없어요
+      </li>
+    </ul>
+  )
+}
 
 /** 표 위에 붙어 있는 줄. 바꿀 칸을 고르기 전에는 칸 수와 단추, 고른 뒤에는 확인과 저장 */
 export function PickBar({ pick, swap, actions, onChange, onClose }: Props) {
@@ -43,9 +72,18 @@ export function PickBar({ pick, swap, actions, onChange, onClose }: Props) {
   }
   const slot = (cells: CellRef[]) => `${shortDate(cells[0]!.date)} ${periodRange(cells)}`
   const lessons = (cells: CellRef[]) => [...new Set(cells.map(text))].join(' / ')
+  /** 빈 시간으로는 옮기기만 한다 */
+  const arrow = (to: CellRef[]) => (to.some((t) => hasLesson(findCell(board, t))) ? '↔' : '→')
+  const subjects = (cells: CellRef[]) => {
+    const names = cells.map((at) => {
+      const c = findCell(board, at)
+      return hasLesson(c) ? board.subjects.find((s) => s.id === c.subject_id)?.name : '빈 시간'
+    })
+    return [...new Set(names)].join('·')
+  }
   const code = index.groupCode
   const box =
-    'sticky top-0 z-30 flex min-h-20 flex-col justify-center gap-3 rounded-md bg-brand-50 px-4 py-3 max-md:top-12'
+    'sticky top-0 z-30 flex min-h-28 flex-col justify-center gap-3 rounded-md bg-brand-50 px-4 py-3 max-md:top-12'
   const cancel = (
     <Button type="button" size="sm" variant="secondary" onClick={onClose}>
       취소
@@ -53,9 +91,10 @@ export function PickBar({ pick, swap, actions, onChange, onClose }: Props) {
   )
 
   if (!pick.target) {
+    const { best } = swap
     const lesson = hasLesson(findCell(board, pick.cell))
     const shown = actions.filter((a) => expanded || !a.more)
-    const total = KINDS.reduce((n, k) => n + counts[k.kind], 0)
+    const total = Object.values(counts).reduce((a, b) => a + b, 0)
     return (
       <div className={box}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -66,19 +105,11 @@ export function PickBar({ pick, swap, actions, onChange, onClose }: Props) {
             </p>
             {swap.movable ? (
               <p className="mt-0.5 text-[13px] text-fg-secondary">
-                {swap.loading ? (
-                  '바꿀 수 있는 칸을 찾고 있어요…'
-                ) : total === 0 ? (
-                  '바꿀 수 있는 칸이 없어요.'
-                ) : (
-                  <>
-                    <b className="font-medium text-brand-600">바꿀 수 있는 칸 {total}개</b>
-                    {' · '}
-                    {KINDS.filter((k) => counts[k.kind])
-                      .map((k) => `${k.label} ${counts[k.kind]}`)
-                      .join(' · ')}
-                  </>
-                )}
+                {swap.loading
+                  ? '바꿀 수 있는 칸을 찾고 있어요…'
+                  : total === 0
+                    ? '바꿀 수 있는 칸이 없어요.'
+                    : `바꿀 수 있는 칸이 ${total}개 있어요.`}
               </p>
             ) : (
               lesson && <p className="mt-0.5 text-[13px] text-fg-secondary">{swap.blocked}</p>
@@ -117,6 +148,25 @@ export function PickBar({ pick, swap, actions, onChange, onClose }: Props) {
             {cancel}
           </div>
         </div>
+        {!swap.loading && best.length > 0 && (
+          <div role="group" aria-label="추천" className="flex flex-wrap items-center gap-2">
+            <span className="text-[13px] font-medium text-brand-600">추천</span>
+            {best.map((o) => {
+              const cells = targetsOf(sources, o.start)
+              return (
+                <button
+                  key={refKey(o.start)}
+                  type="button"
+                  className="h-9 rounded-md border border-brand-500 bg-canvas px-3 text-[13px] font-medium text-brand-600 hover:bg-brand-50"
+                  onClick={() => onChange({ target: o.start })}
+                >
+                  {dayName(o.start.date)} {Number(o.start.date.slice(8))}일 {periodRange(cells)}{' '}
+                  {subjects(cells)}
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
     )
   }
@@ -150,7 +200,7 @@ export function PickBar({ pick, swap, actions, onChange, onClose }: Props) {
             </ol>
           ) : (
             <p className="font-medium">
-              {slot(sources)} {lessons(sources)} ↔ {slot(targets)} {lessons(targets)}
+              {slot(sources)} {lessons(sources)} {arrow(targets)} {slot(targets)} {lessons(targets)}
             </p>
           )}
           {mates.length > 0 && (
@@ -162,12 +212,15 @@ export function PickBar({ pick, swap, actions, onChange, onClose }: Props) {
                 {swap.others.map((p) => (
                   <li key={refKey(p.source)}>
                     {code(p.source.group_id)} · {slotLabel(p.source.date, p.source.period_number)}{' '}
-                    {text(p.source)} ↔ {slotLabel(p.target.date, p.target.period_number)}{' '}
-                    {text(p.target)}
+                    {text(p.source)} {arrow([p.target])}{' '}
+                    {slotLabel(p.target.date, p.target.period_number)} {text(p.target)}
                   </li>
                 ))}
               </ul>
             </details>
+          )}
+          {swap.lunch && (
+            <p className="mt-1 text-[13px] text-changed-fg">이어진 수업이 점심에 걸쳐요.</p>
           )}
           {swap.broken > 0 && (
             <p className="mt-1 text-[13px] text-changed-fg">
@@ -183,7 +236,14 @@ export function PickBar({ pick, swap, actions, onChange, onClose }: Props) {
           )}
         </div>
         <div className="flex items-center gap-2">
-          {cancel}
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() => onChange({ target: null })}
+          >
+            다시 고르기
+          </Button>
           <Button
             type="button"
             size="sm"
