@@ -1,6 +1,7 @@
 import { useOutletContext } from 'react-router'
 import { Button } from '@timecode/ui'
 import { type StudentLayoutContext } from '../components/StudentLayout'
+import { TodayPage } from './TodayPage'
 import { WeeklyClassPage } from '../components/WeeklyClassPage'
 import { WeeklyTargetPage } from '../components/WeeklyTargetPage'
 
@@ -9,7 +10,7 @@ type Props = {
 }
 
 export function StudentPage({ view }: Props) {
-  const { preferences, openClassSettings } = useOutletContext<StudentLayoutContext>()
+  const { preferences, openClassSettings, unread } = useOutletContext<StudentLayoutContext>()
   const { selectedClass } = preferences
   if (view === 'teachers' || view === 'rooms') {
     return <WeeklyTargetPage key={view} target={view} />
@@ -35,18 +36,16 @@ export function StudentPage({ view }: Props) {
   }
 
   if (view === 'weekly') {
-    return <WeeklyClassPage selectedClass={selectedClass} onOpenSettings={openClassSettings} />
+    return (
+      <WeeklyClassPage
+        selectedClass={selectedClass}
+        onOpenSettings={openClassSettings}
+        unread={unread}
+      />
+    )
   }
 
   return (
-    <section className="mt-4 md:mt-0">
-      <h1 className="text-xl font-bold tracking-[-0.01em] md:text-2xl">오늘 시간표</h1>
-      <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 text-center">
-        <p aria-hidden="true" className="text-[32px] leading-[1.3] font-bold text-line-strong">
-          —
-        </p>
-        <p className="text-sm text-fg-secondary">시간표 화면 준비 중</p>
-      </div>
-    </section>
+    <TodayPage selectedClass={selectedClass} unread={unread} onOpenSettings={openClassSettings} />
   )
 }

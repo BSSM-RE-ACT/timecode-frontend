@@ -1,6 +1,11 @@
 @import '@timecode/ui/styles.css';
 @source '../../../packages/ui/src';
 
+/* 공용 토큰(#9a9da3)은 흰 배경 대비가 2.7:1이라 글자용으로 4.5:1을 넘게 한다 */
+@theme {
+  --color-fg-muted: #6b6e74;
+}
+
 body {
   @apply bg-canvas font-sans text-fg antialiased;
 }
@@ -35,5 +40,16 @@ select:focus-visible {
 
   .class-settings::backdrop {
     background: linear-gradient(transparent 69px, rgb(13 13 18 / 35%) 69px);
+  }
+}
+
+/* 금방 끝나는 로딩에는 스켈레톤이 깜빡이지 않게 300ms 뒤에 보여 준다 */
+.skeleton {
+  animation: skeleton-show 0s 300ms both;
+}
+
+@keyframes skeleton-show {
+  from {
+    visibility: hidden;
   }
 }

@@ -1,4 +1,5 @@
 import { sessionFetch } from './auth'
+import { readGridDays } from './timetable-grid'
 import { WeeklyRequestError } from './timetable-targets'
 
 export type Lesson = {
@@ -75,9 +76,12 @@ export function readLessonDays(data: unknown, week: string): LessonDay[] {
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 
+/** 내 수업. 바뀐 칸에 원래 수업을 함께 보여 주려고 GridDay로 읽는다 (기기에 저장하지 않는다) */
 export async function fetchMyLessons(week: string, signal: AbortSignal) {
   const params = new URLSearchParams({ week })
   const response = await sessionFetch('/api/timetable/me?' + params, { signal, cache: 'no-store' })
   if (!response.ok) throw new WeeklyRequestError(response.status)
-  return readLessonDays(await response.json(), week)
+  const data = await response.json()
+  readLessonDays(data, week) // 응답 형식 검사
+  return readGridDays(data)
 }

@@ -1,5 +1,5 @@
 import { offlineTeacherLabel } from '../offline-timetable'
-import { useRef, useState, type PointerEvent } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { WeeklyQueryStatus } from './WeeklyQueryStatus'
 import { cn } from '@timecode/ui'
@@ -10,7 +10,10 @@ import {
   type PickerTarget,
   type TargetOption,
 } from '../timetable-targets'
+import { useSheetDrag } from '../use-sheet-drag'
+import { SheetHandle } from './SheetHandle'
 import { WeeklyTabs } from './StudentNavigation'
+import { StateMessage } from './StateMessage'
 import { WeeklyTimetable } from './WeeklyTimetable'
 
 function groupOptions(options: TargetOption[], search: string) {
@@ -35,7 +38,7 @@ export function WeeklyTargetPage({ target }: { target: PickerTarget }) {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [search, setSearch] = useState('')
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const pickerDrag = useRef<{ pointerId: number; startY: number } | null>(null)
+  const { reset, handleProps } = useSheetDrag(dialogRef)
   const {
     data: options,
     isPending,
@@ -56,42 +59,6 @@ export function WeeklyTargetPage({ target }: { target: PickerTarget }) {
   function chooseTarget(id: number) {
     setSelectedId(id)
     dialogRef.current?.close()
-  }
-
-  function resetPickerDrag() {
-    pickerDrag.current = null
-    const dialog = dialogRef.current
-    if (dialog) {
-      dialog.style.transitionDuration = ''
-      dialog.style.transform = ''
-    }
-  }
-
-  function startPickerDrag(event: PointerEvent<HTMLDivElement>) {
-    const dialog = dialogRef.current
-    if (!dialog || !event.isPrimary || event.button !== 0) return
-
-    pickerDrag.current = { pointerId: event.pointerId, startY: event.clientY }
-    event.currentTarget.setPointerCapture(event.pointerId)
-    dialog.style.transitionDuration = '0ms'
-  }
-
-  function movePickerDrag(event: PointerEvent<HTMLDivElement>) {
-    const drag = pickerDrag.current
-    const dialog = dialogRef.current
-    if (!dialog || drag?.pointerId !== event.pointerId) return
-
-    const distance = Math.max(0, event.clientY - drag.startY)
-    dialog.style.transform = `translateY(${distance}px)`
-  }
-
-  function finishPickerDrag(event: PointerEvent<HTMLDivElement>) {
-    const drag = pickerDrag.current
-    if (drag?.pointerId !== event.pointerId) return
-
-    const shouldClose = event.type === 'pointerup' && event.clientY - drag.startY >= 64
-    resetPickerDrag()
-    if (shouldClose) dialogRef.current?.close()
   }
 
   return (
@@ -129,14 +96,14 @@ export function WeeklyTargetPage({ target }: { target: PickerTarget }) {
         target={target}
         targetId={selected?.id ?? null}
       >
-        <p className="mt-3 text-sm text-fg-secondary">{labels.instruction}</p>
+        <StateMessage className="mt-4" title={labels.instruction} />
       </WeeklyTimetable>
 
       <dialog
         ref={dialogRef}
         aria-labelledby="timetable-picker-title"
         onClose={() => {
-          resetPickerDrag()
+          reset()
           setSearch('')
         }}
         onClick={(event) => {
@@ -145,17 +112,7 @@ export function WeeklyTargetPage({ target }: { target: PickerTarget }) {
         className="fixed inset-x-0 top-auto bottom-0 m-0 h-[85dvh] max-h-[85dvh] w-full max-w-none overflow-hidden rounded-t-xl bg-surface p-0 text-fg backdrop:bg-fg/35 motion-safe:transition-transform motion-safe:duration-150 md:inset-0 md:m-auto md:h-auto md:max-w-[420px] md:rounded-xl md:border md:border-line"
       >
         <div className="flex max-h-[85dvh] min-h-full flex-col px-5 pb-6 md:min-h-0 md:px-6 md:pt-3">
-          <div
-            aria-hidden="true"
-            onPointerDown={startPickerDrag}
-            onPointerMove={movePickerDrag}
-            onPointerUp={finishPickerDrag}
-            onPointerCancel={finishPickerDrag}
-            onLostPointerCapture={finishPickerDrag}
-            className="-mx-5 flex h-7 shrink-0 cursor-grab touch-none justify-center pt-2.5 select-none active:cursor-grabbing md:hidden"
-          >
-            <span className="h-1 w-9 rounded-full bg-line-strong" />
-          </div>
+          <SheetHandle {...handleProps} />
           <div className="relative shrink-0">
             <WeeklyTabs />
             <h2

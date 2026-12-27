@@ -35,6 +35,8 @@ export function WeekNavigation({ week, currentWeek, onChange, compact }: Props) 
           aria-live="polite"
           className={cn(
             'text-center font-mono text-[13px] leading-[1.3] font-medium',
+            // 해가 바뀌는 주는 연도까지 나와서 길다
+            weekLabel(week).length < 15 && 'whitespace-nowrap',
             compact && 'sr-only md:not-sr-only',
           )}
         >
