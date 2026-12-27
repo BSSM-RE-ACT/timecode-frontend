@@ -21,6 +21,15 @@ export const boardQuery = (date: string) => {
 }
 export const useBoard = (date: string) => useQuery(boardQuery(date))
 
+type PeriodItem = { number: number; start_time: string; end_time: string }
+/** 그날의 교시 시각. 단축 수업인 날은 그날 교시표를 따른다 */
+export const usePeriods = (date: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['admin', 'periods', date],
+    queryFn: () => request<PeriodItem[]>('GET', `/api/periods?date=${date}`),
+    enabled,
+  })
+
 const list = <T>(name: string) => ({
   queryKey: ['admin', name],
   queryFn: () => request<T[]>('GET', `/api/admin/${name}`),

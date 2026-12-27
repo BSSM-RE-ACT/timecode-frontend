@@ -1,6 +1,7 @@
 import type { BoardRead, CellRef } from '@timecode/api'
 import { findCell, hasLesson, refKey, type BoardIndex } from '../../timetable/board'
 import { applySwap, checkSwap, clashWith, whyNotSwap, type SwapCheck } from '../../timetable/swap'
+import { PERIODS } from '../../timetable/week'
 import { brokenRun, checkRun, runFits, targetsOf } from './cellChange'
 import { togetherSwap, type Pair } from './together'
 
@@ -40,18 +41,52 @@ type Input = {
 export const crossesLunch = (start: CellRef, length: number) =>
   start.period_number <= 4 && start.period_number + length > 5
 
-/** 이 방법대로 하면 이어진 수업이 점심에 걸치는지 */
-export const optionCrossesLunch = (o: Option, length: number) =>
-  crossesLunch(o.start, length) || (!!o.via && crossesLunch(o.via, length))
+/** 이 방법대로 하면 이어진 수업이 새로 점심에 걸치는지. 원래 걸쳐 있던 수업은 아니다 */
+export const optionCrossesLunch = (o: Option, sources: CellRef[]) => {
+  const crosses = (at: CellRef) => crossesLunch(at, sources.length)
+  return (
+    (!crosses(sources[0]!) && crosses(o.start)) || (!!o.via && !crosses(o.start) && crosses(o.via))
+  )
+}
+
+/** 같은 과목이 그날 떨어진 시간에 다시 나오는 횟수. 이어진 수업은 한 번으로 센다 */
+function repeats(board: BoardRead, date: string, group_id: number) {
+  let count = 0
+  let before: number | null = null
+  const seen = new Set<number>()
+  for (const period_number of PERIODS) {
+    const cell = findCell(board, { date, period_number, group_id })
+    const subject = hasLesson(cell) ? cell.subject_id : null
+    if (subject !== null && subject !== before) {
+      if (seen.has(subject)) count++
+      seen.add(subject)
+    }
+    before = subject
+  }
+  return count
+}
+
+/** 이대로 바꾸면 어느 반이든 하루에 같은 과목을 떨어진 시간에 두 번 듣게 되는지 */
+function addsRepeat(board: BoardRead, pairs: Pair[]) {
+  const after = previewOf(board, pairs).board
+  const days = new Map(
+    pairs.flatMap((p) => [p.source, p.target]).map((c) => [`${c.date}|${c.group_id}`, c]),
+  )
+  return [...days.values()].some(
+    (c) => repeats(after, c.date, c.group_id) > repeats(board, c.date, c.group_id),
+  )
+}
 
 /**
- * 먼저 권할 칸. 바뀌는 수업이 적고, 점심에 걸치거나 다른 이어진 수업을 나누지 않고, 날짜가 가까운 순.
- * 같은 과목끼리는 바꿔도 달라지는 것이 없어 뺀다.
+ * 먼저 권할 칸. 바뀌는 수업이 적고, 하루에 같은 과목이 떨어져 두 번 나오거나 점심에 걸치거나
+ * 다른 이어진 수업을 나누지 않고, 날짜가 가까운 순.
+ * 같은 과목끼리는 바꿔도 달라지는 것이 없어 빼고, 이미 지난 교시(passed)도 뺀다.
  */
 export function suggest(
   board: BoardRead,
   sources: CellRef[],
   options: Map<string, Option | Blocked>,
+  passed: (at: CellRef) => boolean = () => false,
   count = 3,
 ): Option[] {
   const n = sources.length
@@ -62,6 +97,7 @@ export function suggest(
   for (const o of options.values()) if (o.ok) starts.set(refKey(o.start), o)
   const sorted = [...starts.values()]
     .filter((o) => {
+      if (passed(o.start) || (o.via && passed(o.via))) return false
       const there = targetsOf(sources, o.start).map((t) => findCell(board, t))
       return !there.some((c) => hasLesson(c) && c.subject_id === subject)
     })
@@ -69,7 +105,8 @@ export function suggest(
       o,
       order: [
         RANK[o.kind],
-        Number(optionCrossesLunch(o, n)),
+        Number(addsRepeat(board, o.pairs)),
+        Number(optionCrossesLunch(o, sources)),
         Number(brokenRun(board, o.start, n) > 0),
         days(o),
         Math.abs(o.start.period_number - from.period_number),

@@ -5,6 +5,9 @@ const parse = (s: string) => new Date(`${s}T00:00:00Z`)
 
 export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
 
+/** 한국 시각 08:40:00 */
+export const timeNow = () => new Date().toLocaleTimeString('sv-SE', { timeZone: 'Asia/Seoul' })
+
 export const addDays = (s: string, n: number) =>
   new Date(parse(s).getTime() + n * 86_400_000).toISOString().slice(0, 10)
 

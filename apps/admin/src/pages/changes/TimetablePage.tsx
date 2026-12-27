@@ -192,7 +192,7 @@ export function TimetablePage() {
     const o = swap.options?.get(refKey(ref))
     if (!o?.ok) return { look: 'dim', reason: o?.reason }
     const mates = new Set(o.pairs.map((p) => p.source.group_id)).size - 1
-    const lunch = optionCrossesLunch(o, swap.sources.length)
+    const lunch = optionCrossesLunch(o, swap.sources)
     const moving = o.kind === 'chain' ? '세 수업' : mates > 0 ? `+${mates}반` : ''
     return {
       look: o.kind === 'swap' || o.kind === 'move' ? 'open' : 'wide',
@@ -203,10 +203,16 @@ export function TimetablePage() {
         : moving && `${moving} ${o.kind === 'chain' ? '이동' : '함께'}`,
     }
   }
+  /** 미리 보기에서 자리가 바뀐 칸은 노랗지 않으니 세지 않는다 */
   const anyChange = lines.some(
     (l) =>
       !!grid &&
-      !!findDay(grid, l.date)?.cells.some((c) => c.group_id === l.group && c.status !== 'normal'),
+      !!findDay(grid, l.date)?.cells.some(
+        (c) =>
+          c.group_id === l.group &&
+          c.status !== 'normal' &&
+          !swap.preview?.from.has(refKey({ ...c, date: l.date })),
+      ),
   )
   const weekDays = [0, 1, 2, 3, 4].map((i) => addDays(week, i))
   const close = () => {
@@ -221,7 +227,7 @@ export function TimetablePage() {
       title="시간표 변경"
       description={
         !pick || !swap.movable
-          ? '바꿀 수업을 누르세요.'
+          ? '바꾸거나 휴강·결보강할 수업을 누르세요.'
           : swap.option
             ? '바뀐 뒤 모습이에요. 맞으면 저장, 아니면 다른 칸을 누르세요.'
             : '어디로 옮길까요? 추천을 누르거나 표에서 칸을 누르세요.'

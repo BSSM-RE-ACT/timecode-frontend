@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { useQueries, type UseQueryResult } from '@tanstack/react-query'
 import type { BoardRead, CellRef, SwapCandidates } from '@timecode/api'
-import { addDays, mondayOf, today } from '../../schedule/dates'
-import { boardQuery } from '../../schedule/queries'
+import { addDays, mondayOf, timeNow, today } from '../../schedule/dates'
+import { boardQuery, usePeriods } from '../../schedule/queries'
 import { showSnackbar } from '../../schedule/snackbarStore'
 import { useUndo } from '../../schedule/useUndo'
 import { candidatesQuery, errorText, useSwap, useValidation } from '../../timetable/api'
@@ -123,9 +123,18 @@ export function useSwapPick(pick: Pick | null, onSaved: () => void) {
 
   const result = target && options?.get(refKey(target))
   const option = result?.ok ? result : null
+  const { data: periods } = usePeriods(today(), !!ref)
+  /** 오늘 이미 시작한 교시는 권하지 않는다. 지난 수업을 고쳐 적는 중이면 그대로 권한다 */
+  const passed = useMemo(() => {
+    const [day, time] = [today(), timeNow()]
+    const started = new Set(periods?.filter((p) => p.start_time <= time).map((p) => p.number))
+    const isPast = (at: CellRef) =>
+      at.date < day || (at.date === day && started.has(at.period_number))
+    return sources.some(isPast) ? () => false : isPast
+  }, [periods, sources])
   const best = useMemo(
-    () => (all && options ? suggest(all, sources, options) : []),
-    [all, options, sources],
+    () => (all && options ? suggest(all, sources, options, passed) : []),
+    [all, options, sources, passed],
   )
   const preview = useMemo(
     () => (all && option ? previewOf(all, option.pairs) : null),
@@ -177,7 +186,7 @@ export function useSwapPick(pick: Pick | null, onSaved: () => void) {
     option,
     /** 저장하면 될 시간표 */
     preview,
-    lunch: !!option && optionCrossesLunch(option, sources.length),
+    lunch: !!option && optionCrossesLunch(option, sources),
     targets: option ? targetsOf(sources, option.start) : NONE,
     /** 세 수업 돌리기에서 원래 수업이 옮겨 갈 칸 */
     vias: option?.via ? targetsOf(sources, option.via) : NONE,
