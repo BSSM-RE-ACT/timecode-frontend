@@ -13,6 +13,7 @@ export type CompareDay = {
   date: string
   /** 둘 다 하루 종일 수업이 없는 날(휴일 등). 빈 시간으로 세지 않는다 */
   off: boolean
+  holiday?: string
   slots: CompareSlot[]
 }
 
@@ -50,7 +51,8 @@ export function compareDays(a: GridDay[], b: GridDay[]): CompareDay[] {
         free: held([...slotA, ...slotB]).length === 0,
       }
     })
-    return [{ date, off, slots }]
+    const holiday = [...a, ...b].find((day) => day.date === date && day.holiday)?.holiday
+    return [{ date, off, holiday, slots }]
   })
 }
 

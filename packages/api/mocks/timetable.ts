@@ -24,7 +24,7 @@ export type TimetableCell = Lesson & {
   changed: boolean
   original: Lesson | null
 }
-export type TimetableDay = { date: string; cells: TimetableCell[] }
+export type TimetableDay = { date: string; cells: TimetableCell[]; holiday?: string | null }
 export type TimetableRead = { start_date: string; end_date: string; days: TimetableDay[] }
 
 type Target = 'groups' | 'teachers' | 'rooms'
@@ -32,6 +32,13 @@ const timetables = sample.timetables as Record<Target, Record<string, TimetableD
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const SAMPLE_WEEK = sample.sample_week
+
+const HOLIDAYS: Record<string, string> = { '2026-12-25': '성탄절', '2027-01-01': '신정' }
+/** 휴일이면 수업 없이 이름만 */
+function onDate(day: TimetableDay, date: string): TimetableDay {
+  const holiday = HOLIDAYS[date] ?? null
+  return { date, holiday, cells: holiday ? [] : day.cells }
+}
 
 function toDate(s: string) {
   return new Date(`${s}T00:00:00Z`)
@@ -62,14 +69,14 @@ function timetable(target: Target, id: string, url: URL) {
   if (date) {
     const day = days[weekdayIndex(date)]
     if (!day) return HttpResponse.json({ detail: 'date 형식이 잘못됐습니다.' }, { status: 422 })
-    const body: TimetableRead = { start_date: date, end_date: date, days: [{ ...day, date }] }
+    const body: TimetableRead = { start_date: date, end_date: date, days: [onDate(day, date)] }
     return HttpResponse.json(body)
   }
   const start = week ?? SAMPLE_WEEK
   const body: TimetableRead = {
     start_date: start,
     end_date: addDays(start, 6),
-    days: days.map((day, i) => ({ ...day, date: addDays(start, i) })),
+    days: days.map((day, i) => onDate(day, addDays(start, i))),
   }
   return HttpResponse.json(body)
 }

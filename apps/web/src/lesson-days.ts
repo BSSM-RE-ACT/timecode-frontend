@@ -1,5 +1,5 @@
 import { sessionFetch } from './auth'
-import { readGridDays } from './timetable-grid'
+import { readGridDays, readHoliday } from './timetable-grid'
 import { WeeklyRequestError } from './timetable-targets'
 
 export type Lesson = {
@@ -9,7 +9,7 @@ export type Lesson = {
   room: string
   status: 'normal' | 'changed' | 'cancelled' | 'event'
 }
-export type LessonDay = { date: string; lessons: Lesson[] }
+export type LessonDay = { date: string; lessons: Lesson[]; holiday?: string }
 
 function nameOf(value: unknown) {
   if (value === null) return ''
@@ -70,6 +70,7 @@ export function readLessonDays(data: unknown, week: string): LessonDay[] {
         throw new Error('조회한 주의 시간표가 올바르지 않아요.')
       return {
         date: day.date,
+        holiday: readHoliday(day),
         lessons: day.cells.map(readLesson).sort((a, b) => a.period - b.period),
       }
     })

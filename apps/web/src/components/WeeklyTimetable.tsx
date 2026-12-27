@@ -8,6 +8,7 @@ import {
   changedBlocks,
   countHours,
   findLunch,
+  holidayNames,
   isCancelled,
   nowLessons,
   periodLabel,
@@ -130,7 +131,12 @@ export function WeeklyTimetable({
           children
         ) : days ? (
           isEmpty ? (
-            <StateMessage mark className="mt-4" title="이 주에는 수업이 없어요" />
+            <StateMessage
+              mark
+              className="mt-4"
+              title="이 주에는 수업이 없어요"
+              description={holidayNames(days)}
+            />
           ) : (
             <>
               {todayChanged.length > 0 && (

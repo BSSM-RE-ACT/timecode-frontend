@@ -10,7 +10,8 @@ type Names = { a: string; b: string }
 
 const freeText = { groups: '둘 다 비어요', teachers: '둘 다 수업 없음' }
 
-function DayHead({ date, today }: { date: string; today: string }) {
+function DayHead({ day, today }: { day: CompareDay; today: string }) {
+  const { date, holiday } = day
   return (
     <time
       dateTime={date}
@@ -22,6 +23,11 @@ function DayHead({ date, today }: { date: string; today: string }) {
         {Number(date.slice(8))}
       </span>
       {date === today && <span className="sr-only"> 오늘</span>}
+      {holiday && (
+        <span className="ml-1.5 text-xs font-normal wrap-anywhere text-fg-secondary">
+          {holiday}
+        </span>
+      )}
     </time>
   )
 }
@@ -203,9 +209,9 @@ export function CompareGroupTables({
                 <th scope="col">
                   <span className="sr-only">교시</span>
                 </th>
-                {days.map(({ date }) => (
-                  <th key={date} scope="col" className="h-8">
-                    <DayHead date={date} today={today} />
+                {days.map((day) => (
+                  <th key={day.date} scope="col" className="h-8">
+                    <DayHead day={day} today={today} />
                   </th>
                 ))}
               </tr>
@@ -280,9 +286,9 @@ export function CompareTeacherTable({
           <th rowSpan={2} scope="col">
             <span className="sr-only">교시</span>
           </th>
-          {days.map(({ date }) => (
-            <th key={date} colSpan={2} scope="colgroup" className="pl-1.5">
-              <DayHead date={date} today={today} />
+          {days.map((day) => (
+            <th key={day.date} colSpan={2} scope="colgroup" className="pl-1.5">
+              <DayHead day={day} today={today} />
             </th>
           ))}
         </tr>

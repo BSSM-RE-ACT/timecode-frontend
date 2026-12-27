@@ -23,7 +23,9 @@ type Props = {
 /** 모바일: 하루 수업과 공강 (Figma WEB/M 교사 내 수업) */
 export function MyDay({ day, periods, now, onSelect }: Props) {
   if (day.lessons.length === 0)
-    return <StateMessage mark className="mt-4" title="수업이 없는 날이에요" />
+    return (
+      <StateMessage mark className="mt-4" title="수업이 없는 날이에요" description={day.holiday} />
+    )
 
   const slots = daySlots(day.lessons)
   const busy = slots.filter((slot) => slot.lessons.length > 0 && !isCancelled(slot)).length

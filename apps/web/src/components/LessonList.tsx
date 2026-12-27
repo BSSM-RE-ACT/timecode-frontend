@@ -22,7 +22,11 @@ function isRepeat(item: Item, lessons: Item[]) {
   )
 }
 
-export function LessonList({ days }: { days: { date: string; lessons: Item[] }[] }) {
+export function LessonList({
+  days,
+}: {
+  days: { date: string; lessons: Item[]; holiday?: string }[]
+}) {
   if (!days.some((day) => day.lessons.length)) {
     return (
       <p role="status" className="py-12 text-center text-sm text-fg-secondary">
@@ -32,13 +36,13 @@ export function LessonList({ days }: { days: { date: string; lessons: Item[] }[]
   }
   return (
     <div className="mt-5 border-t border-line">
-      {days.map(({ date, lessons }) => (
+      {days.map(({ date, lessons, holiday }) => (
         <section key={date} className="border-b border-line py-4 md:grid md:grid-cols-[8rem_1fr]">
           <h2 className="mb-2 text-sm font-semibold md:mt-3">
             <time dateTime={date}>{dayLabel(date)}</time>
           </h2>
           {lessons.length === 0 ? (
-            <p className="text-sm text-fg-secondary md:py-3">수업 없음</p>
+            <p className="text-sm text-fg-secondary md:py-3">{holiday ?? '수업 없음'}</p>
           ) : (
             <ul className="divide-y divide-line">
               {lessons

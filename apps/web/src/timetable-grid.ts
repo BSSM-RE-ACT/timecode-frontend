@@ -12,7 +12,12 @@ export type GridLesson = LessonText & {
   /** 바뀌기 전 수업. 바뀌지 않았거나 원래 없던 수업이면 null */
   original: LessonText | null
 }
-export type GridDay = { date: string; lessons: GridLesson[] }
+export type GridDay = {
+  date: string
+  lessons: GridLesson[]
+  /** 공휴일·방학이면 그 이름 */
+  holiday?: string
+}
 
 /** 표의 한 칸. 이어지는 같은 수업은 한 칸으로 묶는다 */
 export type Block = { start: number; end: number; lessons: GridLesson[] }
@@ -70,15 +75,23 @@ function readChange(cell: ApiCell): GridLesson['change'] {
   return { from: '', to, about: '' }
 }
 
+/** 그날의 공휴일·방학 이름 */
+export function readHoliday(day: object) {
+  return 'holiday' in day && typeof day.holiday === 'string' && day.holiday
+    ? day.holiday
+    : undefined
+}
+
 /**
  * 표에 그릴 수업. 응답 형식은 readLessonDays가 먼저 확인한다.
  * 교사 이름이 들어 있으므로 기기에 저장하지 않는다.
  */
 export function readGridDays(data: { days: { date: string; cells: ApiCell[] }[] }): GridDay[] {
   return data.days
-    .map(({ date, cells }) => ({
-      date,
-      lessons: cells
+    .map((day) => ({
+      date: day.date,
+      holiday: readHoliday(day),
+      lessons: day.cells
         .map((cell) => ({
           period: cell.period_number,
           groupId: cell.group.id,
@@ -101,6 +114,10 @@ export function visibleDays(days: GridDay[]) {
     return (weekday >= 1 && weekday <= 5) || lessons.length > 0
   })
 }
+
+/** 수업이 없는 주의 까닭. 휴일이 없으면 undefined */
+export const holidayNames = (days: { holiday?: string }[]) =>
+  [...new Set(days.flatMap(({ holiday }) => holiday ?? []))].join(', ') || undefined
 
 const sameLesson = (a: GridLesson, b: GridLesson) =>
   JSON.stringify({ ...a, period: 0 }) === JSON.stringify({ ...b, period: 0 })
