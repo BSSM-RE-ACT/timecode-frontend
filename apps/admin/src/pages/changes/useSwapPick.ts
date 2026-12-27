@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useQueries, type UseQueryResult } from '@tanstack/react-query'
 import type { BoardRead, CellRef, SwapCandidates } from '@timecode/api'
 import { addDays, mondayOf, timeNow, today } from '../../schedule/dates'
+import { ApiError } from '../../schedule/http'
 import { boardQuery, usePeriods } from '../../schedule/queries'
 import { showSnackbar } from '../../schedule/snackbarStore'
 import { useUndo } from '../../schedule/useUndo'
@@ -44,6 +45,9 @@ export const pickOf = (cell: CellRef): Pick => ({
 
 const NONE: CellRef[] = []
 
+const STALE = '그 사이 시간표가 바뀌어 새로 불러왔어요. 다시 골라 주세요.'
+const isStale = (e: Error) => e instanceof ApiError && e.status === 409 && !e.conflicts.length
+
 /** 고른 수업의 주와 다음 주. 아직 안 지난 앞 주가 있으면 그 주도 */
 export function weeksOf(day: string, ahead: number, now: string): string[] {
   const week = mondayOf(day)
@@ -62,7 +66,12 @@ const mergeAnswers = (results: UseQueryResult<SwapCandidates>[]) => ({
 })
 
 /** 고른 수업과 바꿀 수 있는 칸을 여러 주에서 모두 찾고, 바꿀 칸까지 고르면 저장한다 */
-export function useSwapPick(pick: Pick | null, onSaved: () => void) {
+export function useSwapPick(
+  pick: Pick | null,
+  onSaved: () => void,
+  /** 그 사이 시간표가 바뀌어 거절됐을 때. 바꿀 칸을 다시 고르게 한다 */
+  onStale: () => void,
+) {
   const ref = pick?.cell ?? null
   const together = pick?.together ?? true
   const extra = pick?.extra
@@ -156,10 +165,13 @@ export function useSwapPick(pick: Pick | null, onSaved: () => void) {
   }, [all, option])
   const validation = useValidation(changes)
   const { undo } = useUndo()
-  const swap = useSwap(() => {
-    showSnackbar('수업을 교체했어요', { label: '되돌리기', run: () => undo.mutate(undefined) })
-    onSaved()
-  })
+  const swap = useSwap(
+    () => {
+      showSnackbar('수업을 교체했어요', { label: '되돌리기', run: () => undo.mutate(undefined) })
+      onSaved()
+    },
+    (e) => e instanceof ApiError && e.status === 409 && onStale(),
+  )
 
   /** 방법마다 바꿀 수 있는 칸 수 */
   const counts: Record<Kind, number> = { swap: 0, move: 0, chain: 0, together: 0 }
@@ -196,7 +208,7 @@ export function useSwapPick(pick: Pick | null, onSaved: () => void) {
     validation,
     canSave: !!steps && !validation.isFetching && !!validation.data?.ok,
     saving: swap.isPending,
-    error: swap.error ? errorText(swap.error) : null,
+    error: swap.error ? (isStale(swap.error) ? STALE : errorText(swap.error)) : null,
     resetError: swap.reset,
     save: () => steps && swap.mutate({ swaps: steps, memo: pick?.memo.trim() || null }),
   }

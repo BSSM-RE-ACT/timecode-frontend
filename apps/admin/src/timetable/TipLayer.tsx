@@ -8,7 +8,13 @@ export function TipLayer() {
   const [tip, setTip] = useState<Tip | null>(null)
 
   useEffect(() => {
+    // 누른 뒤 표가 바뀌면 마우스를 안 움직여도 밑에 온 칸의 mouseover 가 온다. 그때는 띄우지 않는다
+    let clicked: { x: number; y: number } | null = null
     const show = (e: Event) => {
+      if (e instanceof MouseEvent) {
+        if (clicked && clicked.x === e.clientX && clicked.y === e.clientY) return
+        clicked = null
+      } else if (!(e.target instanceof Element && e.target.matches(':focus-visible'))) return
       const el = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-tip]') : null
       if (!el?.dataset.tip) return setTip(null)
       const r = el.getBoundingClientRect()
@@ -16,18 +22,22 @@ export function TipLayer() {
       setTip({ text: el.dataset.tip, x, top: r.top, bottom: r.bottom })
     }
     const hide = () => setTip(null)
+    const onClick = (e: MouseEvent) => {
+      clicked = { x: e.clientX, y: e.clientY }
+      hide()
+    }
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && hide()
     document.addEventListener('mouseover', show)
     document.addEventListener('focusin', show)
     document.addEventListener('dragstart', hide)
-    document.addEventListener('click', hide, true)
+    document.addEventListener('click', onClick, true)
     document.addEventListener('scroll', hide, true)
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('mouseover', show)
       document.removeEventListener('focusin', show)
       document.removeEventListener('dragstart', hide)
-      document.removeEventListener('click', hide, true)
+      document.removeEventListener('click', onClick, true)
       document.removeEventListener('scroll', hide, true)
       document.removeEventListener('keydown', onKey)
     }

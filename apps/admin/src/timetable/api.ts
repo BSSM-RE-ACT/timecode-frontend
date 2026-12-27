@@ -78,12 +78,16 @@ export function useValidation(changes: ChangeCreate[] | null) {
 }
 
 /** 저장 실패 이유는 스낵바가 아니라 미리보기 옆에 계속 보여 주려고 useScheduleMutation을 쓰지 않는다 */
-export function useSwap(onSuccess: (result: ChangeBatchRead) => void) {
+export function useSwap(
+  onSuccess: (result: ChangeBatchRead) => void,
+  onError?: (error: Error) => void,
+) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: SwapBatch) =>
       request<ChangeBatchRead>('POST', '/api/changes/swap-batch', body),
     onSuccess,
+    onError,
     // 409면 다른 사람이 먼저 바꿨을 수 있어 실패해도 다시 불러온다
     onSettled: () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' }),
   })
