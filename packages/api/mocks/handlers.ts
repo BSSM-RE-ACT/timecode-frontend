@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { opsHandlers } from './ops'
+import { planHandlers } from './plan'
 import { afterschoolHandlers } from './afterschool'
 import { adminScheduleHandlers } from './admin-schedule'
 import { askHandlers } from './ask'
@@ -76,6 +77,9 @@ export const handlers = [
   // 관리자 시간표 편집: 3단 보기 데이터·변경·경고·이력·칸 고정·휴일·교시표 (mocks/admin-schedule.ts)
   ...adminScheduleHandlers,
   ...hoursHandlers,
+
+  // 새 학기 시간표 저장 (mocks/plan.ts)
+  ...planHandlers,
 
   // AI 도우미 (mocks/assistant.ts)
   ...assistantHandlers,

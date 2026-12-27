@@ -26,6 +26,7 @@ import { TimetablePage } from './pages/changes/TimetablePage'
 import { HistoryPage } from './pages/history/HistoryPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { PlanPage } from './plan/PlanPage'
 import { BoardPage } from './timetable/BoardPage'
 import { HoursPage } from './timetable/HoursPage'
 import { PrintPage } from './timetable/PrintPage'
@@ -61,6 +62,7 @@ export function App() {
           <Route path="afterschool" element={<AfterschoolChangePage />} />
           <Route path="days" element={<DaySettingsPage />} />
         </Route>
+        <Route path="plan" element={<PlanPage />} />
         <Route path="assistant">
           <Route index element={<DraftPage />} />
           <Route path="sheet" element={<SheetPage />} />

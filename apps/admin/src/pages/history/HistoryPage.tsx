@@ -157,7 +157,7 @@ function Records({ filter }: { filter: Filter }) {
   )
   const revertBatch = useScheduleMutation(
     (id: number) => request('POST', `/api/admin/import/${id}/revert`),
-    () => showSnackbar('업로드를 되돌렸어요'),
+    () => showSnackbar('저장하기 전으로 되돌렸어요'),
   )
   const [confirm, setConfirm] = useState<HistoryRow | null>(null)
 
@@ -258,7 +258,7 @@ function Records({ filter }: { filter: Filter }) {
       )}
       {confirm && (
         <ConfirmDialog
-          title="업로드를 되돌릴까요?"
+          title={confirm.plan ? '시간표 저장을 되돌릴까요?' : '업로드를 되돌릴까요?'}
           confirmLabel="일괄 되돌리기"
           onCancel={() => setConfirm(null)}
           onConfirm={() => {
@@ -266,7 +266,10 @@ function Records({ filter }: { filter: Filter }) {
             setConfirm(null)
           }}
         >
-          {confirm.text}을 올리기 전으로 돌려요. 실행 취소로 다시 되살릴 수 없어요.
+          {confirm.plan
+            ? '기본 시간표를 저장하기 전으로 돌려요.'
+            : `${confirm.text}을 올리기 전으로 돌려요.`}{' '}
+          실행 취소로 다시 되살릴 수 없어요.
         </ConfirmDialog>
       )}
     </section>
