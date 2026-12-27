@@ -66,6 +66,9 @@ export function SubstituteList({
 
   return (
     <div className="flex flex-col gap-2">
+      <p className="text-[13px] text-fg-muted">
+        {all.some((t) => t.peer > 0) && '같은 과목 교사 먼저, '}그날 수업이 적은 순이에요.
+      </p>
       {expanded && (
         <input
           type="search"

@@ -135,7 +135,7 @@ export function SwapDialog({ board, cell: ref, onClose }: Props) {
           <p className="text-[13px] text-fg-muted">
             {candidates.some((c) => c.isPending)
               ? '바꿀 수 있는 시간을 찾고 있어요…'
-              : '점선 칸을 추천해요. 다른 칸은 선생님이 겹치는 반도 함께 바꿔요.'}
+              : '점선 칸은 이 반만 바뀌어요. +1반은 다른 반 하나도 함께 바뀌어요.'}
           </p>
           <WeekNav
             week={week}
@@ -216,8 +216,15 @@ export function SwapDialog({ board, cell: ref, onClose }: Props) {
                           >
                             {hasLesson(lesson) ? (
                               <>
-                                <span className="truncate font-medium">
-                                  {index.subjectName(lesson.subject_id)}
+                                <span className="flex justify-between gap-1 font-medium">
+                                  <span className="truncate">
+                                    {index.subjectName(lesson.subject_id)}
+                                  </span>
+                                  {codes && !picked && (
+                                    <span className="shrink-0 text-[10px] font-normal text-brand-600">
+                                      +{more.length}반
+                                    </span>
+                                  )}
                                 </span>
                                 <span className="truncate text-[11px]">
                                   {lesson.teacher_ids.map(index.teacherName).join(', ')}
