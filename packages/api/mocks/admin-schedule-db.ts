@@ -276,6 +276,7 @@ export class ScheduleDb {
       teacher_id: null,
       subject_id: null,
       new_teacher_id: null,
+      co_teacher_ids: [],
       room_id: null,
       swap_pair_id: null,
       memo: null,
@@ -674,6 +675,7 @@ export class ScheduleDb {
       type: 'swap',
       subject_id: c.subject_id,
       new_teacher_id: c.teacher_ids[0],
+      co_teacher_ids: c.teacher_ids.slice(1),
       room_id: c.room_id === c.group_id ? to.group_id : c.room_id,
     })
     return [
@@ -1019,6 +1021,6 @@ function apply(cell: BoardCell, c: ChangeRead) {
       cell.teacher_ids =
         c.teacher_id !== null && cell.teacher_ids.includes(c.teacher_id)
           ? cell.teacher_ids.map((t) => (t === c.teacher_id ? c.new_teacher_id! : t))
-          : [c.new_teacher_id]
+          : [c.new_teacher_id, ...c.co_teacher_ids]
   }
 }

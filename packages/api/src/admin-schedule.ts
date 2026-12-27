@@ -56,6 +56,8 @@ export type ChangeCreate = {
   type: ChangeType
   subject_id?: number | null
   new_teacher_id?: number | null
+  /** 교체한 수업을 여럿이 가르치면 new_teacher_id 말고 나머지 교사 */
+  co_teacher_ids?: number[]
   room_id?: number | null
   swap_pair_id?: string | null
   memo?: string | null
