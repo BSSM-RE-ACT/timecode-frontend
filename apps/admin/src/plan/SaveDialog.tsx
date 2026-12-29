@@ -7,6 +7,7 @@ import { addDays, mondayOf, today } from '../schedule/dates'
 import { showSnackbar } from '../schedule/snackbarStore'
 import { errorText } from '../timetable/api'
 import { PERIODS, toPlanSlots, type Plan } from './model'
+import { problemCount } from './sheet'
 import { fetchBaseSlots, useSavePlan, type PlanData } from './usePlanData'
 
 type Props = { plan: Plan; term: Term; data: PlanData; unplaced: number; onClose: () => void }
@@ -45,6 +46,7 @@ export function SaveDialog({ plan, term, data, unplaced, onClose }: Props) {
   )
   const others = data.groups.filter((g) => !groupIds.includes(g.id))
   const error = save.error ?? slots.error
+  const problems = problemCount(plan, data)
 
   return (
     <FormDialog
@@ -91,6 +93,11 @@ export function SaveDialog({ plan, term, data, unplaced, onClose }: Props) {
       {unplaced > 0 && (
         <p className="text-sm leading-[1.5] text-changed-fg">
           아직 넣지 못한 수업 {unplaced}개는 빠진 채로 저장돼요.
+        </p>
+      )}
+      {problems > 0 && (
+        <p className="text-sm leading-[1.5] text-changed-fg">
+          표에서 확인이 필요한 칸 {problems}개는 빠진 채로 저장돼요.
         </p>
       )}
     </FormDialog>

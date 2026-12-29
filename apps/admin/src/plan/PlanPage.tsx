@@ -12,21 +12,23 @@ import { TipLayer } from '../timetable/TipLayer'
 import { BoardStep } from './BoardStep'
 import { LessonsStep } from './LessonsStep'
 import { emptyPlan, planFromSlots } from './model'
+import { SheetStep } from './SheetStep'
 import { TimesStep } from './TimesStep'
 import { usePlan, type PlanStore } from './usePlan'
 import { fetchBaseSlots, usePlanData, type PlanData } from './usePlanData'
 
 const STEPS = [
-  { key: 'lessons', label: '1. 수업 목록' },
-  { key: 'times', label: '2. 안 되는 시간' },
-  { key: 'board', label: '3. 배치·저장' },
+  { key: 'sheet', label: '표에 입력' },
+  { key: 'lessons', label: '수업 목록' },
+  { key: 'times', label: '안 되는 시간' },
+  { key: 'board', label: '배치·저장' },
 ] as const
 
 /** 아직 시작하지 않은 가장 가까운 학기, 없으면 마지막 학기 */
 const defaultTerm = (terms: Term[]) =>
   terms.find((t) => t.start_date > today()) ?? terms.at(-1) ?? null
 
-/** 새 학기 기본 시간표 짜기: 수업 목록 → 안 되는 시간 → 자동 배치하고 고쳐서 저장 (TCF-47) */
+/** 새 학기 기본 시간표 짜기: 표나 목록으로 수업 넣기 → 안 되는 시간 → 자동 배치하고 고쳐서 저장 (TCF-47) */
 export function PlanPage() {
   const { terms, data, queries } = usePlanData()
   const [params, setParams] = useSearchParams()
@@ -37,7 +39,7 @@ export function PlanPage() {
   return (
     <Page
       title="새 학기 시간표"
-      description="수업 목록을 넣으면 교사·교실·학급이 겹치지 않게 배치해 줘요. 저장하기 전에는 이 브라우저에만 남아요."
+      description="표에 바로 입력하거나, 수업 목록을 넣으면 겹치지 않게 배치해 줘요. 저장하기 전에는 이 브라우저에만 남아요."
       actions={
         term && (
           <Select
@@ -81,7 +83,7 @@ function Planner({ term, terms, data }: { term: Term; terms: Term[]; data: PlanD
   const { plan } = store
   if (!plan) return <Start term={term} terms={terms} data={data} store={store} />
 
-  const step = STEPS.find((s) => s.key === params.get('step'))?.key ?? 'lessons'
+  const step = STEPS.find((s) => s.key === params.get('step'))?.key ?? 'sheet'
   const go = (key: string) => setParams({ term: String(term.id), step: key })
   const common = { plan, store, data }
   return (
@@ -109,6 +111,7 @@ function Planner({ term, terms, data }: { term: Term; terms: Term[]; data: PlanD
           </Button>
         </div>
       </div>
+      {step === 'sheet' && <SheetStep {...common} />}
       {step === 'lessons' && <LessonsStep {...common} />}
       {step === 'times' && <TimesStep {...common} />}
       {step === 'board' && <BoardStep {...common} term={term} />}
@@ -175,7 +178,7 @@ function Start({ term, terms, data, store }: StartProps) {
             {loading.isPending ? '불러오는 중…' : '이 학기 시간표 불러오기'}
           </Button>
           <Button variant="secondary" onClick={() => store.set(emptyPlan(term.id))}>
-            빈 목록으로 시작
+            빈 표에 직접 입력
           </Button>
         </div>
         {error && (
