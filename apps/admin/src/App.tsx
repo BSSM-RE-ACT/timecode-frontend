@@ -6,20 +6,14 @@ import { isSuperAdmin, useMe } from './auth'
 import { AdminLayout } from './layout/AdminLayout'
 import { AuditPage } from './ops/AuditPage'
 import { BackupsPage } from './ops/BackupsPage'
+import { LoginsPage } from './ops/LoginsPage'
 import { NotificationsPage } from './ops/NotificationsPage'
 import { StatusPage } from './ops/StatusPage'
 import { TokensPage } from './ops/TokensPage'
-import { UsersPage } from './ops/UsersPage'
 import { AfterschoolPage } from './master/AfterschoolPage'
 import { PeriodsPage } from './master/PeriodsPage'
-import {
-  GroupsPage,
-  RoomsPage as RoomDataPage,
-  RosterPage,
-  SubjectsPage,
-  TeachersPage,
-  TermsPage,
-} from './master/pages'
+import { GroupsPage, RoomsPage as RoomDataPage, SubjectsPage, TermsPage } from './master/pages'
+import { StaffPage } from './master/StaffPage'
 import { AfterschoolChangePage, DaySettingsPage } from './pages/changes/ChangePages'
 import { TeacherAbsencePage } from './pages/changes/TeacherAbsencePage'
 import { TimetablePage } from './pages/changes/TimetablePage'
@@ -72,9 +66,11 @@ export function App() {
         {/* 데이터 */}
         <Route path="upload" element={<UploadPage />} />
         <Route path="master">
-          <Route index element={<Navigate to="teachers" replace />} />
-          <Route path="teachers" element={<TeachersPage />} />
-          <Route path="roster" element={<RosterPage />} />
+          <Route index element={<Navigate to="staff" replace />} />
+          <Route path="staff" element={<StaffPage />} />
+          {/* 합치기 전 주소 */}
+          <Route path="teachers" element={<Navigate to="/master/staff" replace />} />
+          <Route path="roster" element={<Navigate to="/master/staff" replace />} />
           <Route path="rooms" element={<RoomDataPage />} />
           <Route path="groups" element={<GroupsPage />} />
           <Route path="afterschool" element={<AfterschoolPage />} />
@@ -95,7 +91,8 @@ export function App() {
         >
           <Route index element={<Navigate to="status" replace />} />
           <Route path="status" element={<StatusPage />} />
-          <Route path="users" element={<UsersPage />} />
+          <Route path="logins" element={<LoginsPage />} />
+          <Route path="users" element={<Navigate to="/master/staff" replace />} />
           <Route path="tokens" element={<TokensPage />} />
           <Route path="backups" element={<BackupsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />

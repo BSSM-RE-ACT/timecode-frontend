@@ -10,7 +10,7 @@ import sample from './data/sample-timetable.json'
  *     파일 이름에 "오류"가 있으면 위반 목록, "만료"가 있으면 저장할 때 409
  */
 
-type Row = Record<string, unknown> & { version: number }
+export type Row = Record<string, unknown> & { version: number }
 
 // 관리자 화면은 실명을 보여 준다. 백엔드 app/sample_data.py 의 지어낸 이름과 같다 (id 순서).
 const TEACHERS =
@@ -20,7 +20,7 @@ const TEACHERS =
 
 const v1 = <T extends object>(rows: T[]) => rows.map((r) => ({ ...r, version: 1 }))
 
-const db: Record<string, Row[]> = {
+export const db: Record<string, Row[]> = {
   terms: v1([sample.term]),
   subjects: v1(sample.subjects),
   rooms: v1(sample.rooms),
@@ -53,17 +53,20 @@ const UNIQUE: Record<string, string> = {
   roster: 'email',
 }
 
+/** 16·17은 기본 수업이 없는 교사 */
+export const teacherInUse = (id: number) => id <= 15
+
 /** 지우려는 항목을 쓰는 곳이 있는지. 샘플 시간표에 나오는 id는 쓰는 중으로 본다. */
 const IN_USE: Record<string, (id: number) => boolean> = {
   terms: (id) => id === 1,
   subjects: (id) => id <= sample.subjects.length,
   rooms: (id) => id <= sample.rooms.length,
   groups: (id) => id <= sample.groups.length,
-  teachers: (id) => id <= 15, // 16·17은 기본 수업이 없는 교사
+  teachers: teacherInUse,
   roster: (id) => db.teachers!.some((t) => t.roster_id === id),
 }
 
-const fail = (status: number, detail: string) => HttpResponse.json({ detail }, { status })
+export const fail = (status: number, detail: string) => HttpResponse.json({ detail }, { status })
 
 const crud = Object.keys(db).flatMap((name) => {
   const url = `/api/admin/${name}`

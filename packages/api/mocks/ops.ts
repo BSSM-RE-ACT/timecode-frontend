@@ -9,7 +9,6 @@ import type {
   OpsMaintenance,
   OpsMetrics,
   OpsPushLog,
-  OpsRolesUpdate,
   OpsSubscriptionSummary,
   OpsUser,
 } from '../src/ops'
@@ -252,15 +251,6 @@ export const opsHandlers = [
   }),
 
   http.get('/api/admin/ops/users', () => HttpResponse.json(users)),
-  http.put('/api/admin/ops/users/:id/roles', async ({ params, request }) => {
-    const stop = blocked()
-    if (stop) return stop
-    const user = users.find((u) => u.user_id !== null && String(u.user_id) === params.id)
-    if (!user) return notFound()
-    const { roles } = (await request.json()) as OpsRolesUpdate
-    user.roles = [...(user.kind ? [user.kind] : []), ...roles]
-    return HttpResponse.json(user)
-  }),
   http.get('/api/admin/ops/login-logs', ({ request }) => {
     const url = new URL(request.url)
     return HttpResponse.json(loginLogs.filter((l) => inQuery(url, l)))

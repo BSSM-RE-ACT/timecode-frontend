@@ -29,8 +29,6 @@ export type OpsMetrics = {
 /** GET /admin/ops/errors?limit= */
 export type OpsError = { id: number; created_at: DateTime; path: string; message: string }
 
-export type AdminRole = 'admin' | 'super_admin'
-
 /** GET /admin/ops/users — 교직원 명단 기준. 명단에 없는 루트 관리자도 포함한다. */
 export type OpsUser = {
   email: string
@@ -45,12 +43,6 @@ export type OpsUser = {
   consented_at: DateTime | null
   last_login_at: DateTime | null
 }
-
-/**
- * PUT /admin/ops/users/{id}/roles
- * teacher/staff는 명단으로만 정해지므로 여기서는 관리 권한만 보낸다.
- */
-export type OpsRolesUpdate = { roles: AdminRole[] }
 
 /** GET /admin/ops/login-logs?user_id=&from= */
 export type OpsLoginLog = {

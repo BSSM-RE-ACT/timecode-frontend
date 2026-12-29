@@ -23,14 +23,6 @@ export type Group = Versioned & {
   name: string
   home_room_id: number | null
 }
-export type Roster = Versioned & {
-  id: number
-  email: string
-  name: string
-  kind: 'teacher' | 'staff'
-  /** 한 번이라도 로그인했으면 연결된 사용자 */
-  user_id: number | null
-}
 export type PeriodSet = Versioned & {
   id: number
   term_id: number
@@ -47,7 +39,6 @@ export type Resources = {
   rooms: Room
   subjects: Subject
   groups: Group
-  roster: Roster
   'period-sets': PeriodSet
   holidays: Holiday
   'day-schedules': DaySchedule

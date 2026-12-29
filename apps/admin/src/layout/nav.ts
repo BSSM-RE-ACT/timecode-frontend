@@ -56,8 +56,7 @@ export const TABS = {
     { to: '/assistant/notice', label: '변경 안내문' },
   ],
   master: [
-    { to: '/master/teachers', label: '교사' },
-    { to: '/master/roster', label: '교직원 명단' },
+    { to: '/master/staff', label: '교직원' },
     { to: '/master/rooms', label: '교실' },
     { to: '/master/groups', label: '학급' },
     { to: '/master/afterschool', label: '방과후 강좌' },
@@ -67,7 +66,7 @@ export const TABS = {
   ],
   ops: [
     { to: '/ops/status', label: '서버 상태' },
-    { to: '/ops/users', label: '사용자·권한' },
+    { to: '/ops/logins', label: '로그인 기록' },
     { to: '/ops/tokens', label: 'API 토큰' },
     { to: '/ops/backups', label: '백업' },
     { to: '/ops/notifications', label: '알림' },
