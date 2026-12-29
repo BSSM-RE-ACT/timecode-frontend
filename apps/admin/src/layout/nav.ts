@@ -46,6 +46,7 @@ export const TABS = {
     { to: '/timetable/swap', label: '교체 도우미' },
     { to: '/timetable/rooms', label: '특별실' },
     { to: '/timetable/hours', label: '시수 통계' },
+    { to: '/timetable/print', label: '인쇄' },
   ],
   changes: [
     { to: '/changes', label: '전체 시간표', end: true },
