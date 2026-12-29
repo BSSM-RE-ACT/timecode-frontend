@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router'
 import type { BoardCell, BoardRead, CellRef, ChangeRead } from '@timecode/api'
@@ -99,7 +99,7 @@ export function TimetablePage() {
   }, [picking])
 
   // 누르면 표가 통째로 바뀌므로, 고른 칸이 화면에 보이게 하고 키보드 위치도 그 칸에 둔다
-  const table = useRef<HTMLTableElement>(null)
+  const table = useRef<HTMLDivElement>(null)
   const last = useRef<CellRef | null>(null)
   const [pickedCell, pickedTarget] = [pick?.cell, pick?.target]
   useEffect(() => {
@@ -196,7 +196,7 @@ export function TimetablePage() {
   const grades = [...new Set(classes.flatMap((g) => g.grade ?? []))].sort()
   const rows = classes.filter((g) => !grade || g.grade === grade)
   /** 평소에는 그날의 모든 반, 수업을 고르면 그 반의 여러 주 */
-  const lines: Line[] = !pick
+  const columns: Column[] = !pick
     ? rows.map((g) => ({
         key: String(g.id),
         head: g.code,
@@ -211,6 +211,10 @@ export function TimetablePage() {
         group: pick.cell.group_id,
         dayOff: d.day_off,
       }))
+  /** 한 표에 한 주씩. 평소에는 그날 하나뿐이다 */
+  const tables = [...new Set(columns.map((c) => mondayOf(c.date)))].map((w) =>
+    columns.filter((c) => mondayOf(c.date) === w),
+  )
   /** 바꿀 칸을 고르면 저장한 뒤의 모습을 미리 보여 준다 */
   const picked = pick && swap.board && findCell(swap.board, pick.cell)
   const pickedMark = picked && markOf(picked, changes)
@@ -247,7 +251,7 @@ export function TimetablePage() {
     }
   }
   /** 미리 보기에서 자리가 바뀐 칸은 노랗지 않으니 세지 않는다 */
-  const anyChange = lines.some(
+  const anyChange = columns.some(
     (l) =>
       !!grid &&
       !!findDay(grid, l.date)?.cells.some(
@@ -386,97 +390,100 @@ export function TimetablePage() {
           등록된 학급이 없어요. 엑셀 업로드에서 시간표를 먼저 올려 주세요.
         </p>
       ) : (
-        <div className="overflow-x-auto border-y border-line-strong">
-          <table
-            ref={table}
-            className="w-full min-w-[720px] table-fixed border-separate border-spacing-0 text-fg"
-          >
-            <colgroup>
-              <col className="w-14" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th
-                  scope="col"
-                  className="sticky left-0 z-20 border-b border-line-strong bg-canvas text-[13px] font-medium text-fg-secondary"
-                >
-                  {pick ? `${index.groupCode(pick.cell.group_id)}반` : '반'}
-                </th>
-                {PERIODS.map((n) => (
-                  <th
-                    key={n}
-                    scope="col"
-                    className={cn(
-                      'h-9 border-b border-b-line-strong bg-canvas text-xs font-normal text-fg-secondary',
-                      n === 1 && 'border-l border-l-line-strong',
-                    )}
+        <div
+          ref={table}
+          className={cn(
+            'grid gap-x-6 gap-y-5',
+            pick && 'grid-cols-[repeat(auto-fit,minmax(min(100%,520px),1fr))]',
+          )}
+        >
+          {tables.map((cols) => {
+            const name = pick ? weekName(cols[0]!.date) : undefined
+            return (
+              <section key={cols[0]!.key} className="min-w-0">
+                {name && (
+                  <h2 className="pb-1.5 text-[13px] font-medium text-fg-secondary">{name}</h2>
+                )}
+                <div className="overflow-x-auto border-y border-line-strong">
+                  <table
+                    aria-label={name}
+                    className="w-full table-fixed border-separate border-spacing-0 text-fg"
+                    style={{ minWidth: 48 + cols.length * 84 }}
                   >
-                    {n}교시
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((l, i) => (
-                <Fragment key={l.key}>
-                  {pick && (i === 0 || mondayOf(l.date) !== mondayOf(lines[i - 1]!.date)) && (
-                    <tr>
-                      <th
-                        scope="rowgroup"
-                        colSpan={1 + PERIODS.length}
-                        className="border-b border-line-strong bg-subtle px-3 py-1.5 text-left text-xs font-medium text-fg-secondary"
-                      >
-                        <span className="sticky left-3">{weekName(l.date)}</span>
-                      </th>
-                    </tr>
-                  )}
-                  <tr>
-                    <th
-                      scope="row"
-                      className={cn(
-                        'sticky left-0 z-10 border-b border-line text-[13px] font-medium',
-                        !pick && l.group === marked ? 'bg-brand-50 text-brand-600' : 'bg-canvas',
-                      )}
-                    >
-                      {l.head}
-                    </th>
-                    {PERIODS.map((n) => {
-                      const ref = { date: l.date, period_number: n, group_id: l.group }
-                      const cell = findCell(grid, ref)
-                      const state = stateOf(ref)
-                      return (
-                        <td
-                          key={n}
-                          className={cn(
-                            'border-b border-line',
-                            pick ? 'p-0.5' : 'p-0',
-                            n === 1 && 'border-l border-l-line-strong',
-                          )}
+                    <colgroup>
+                      <col className="w-12" />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th
+                          scope="col"
+                          className="sticky left-0 z-20 border-r border-b border-line-strong bg-canvas text-xs font-normal text-fg-secondary"
                         >
-                          <CellButton
-                            board={grid}
-                            cell={cell}
-                            cellRef={ref}
-                            changes={changes}
-                            tip={
-                              state.look
-                                ? state.reason
-                                : cell && cellTip(index, { ...cell, date: l.date }, label(ref))
-                            }
-                            label={label(ref)}
-                            small={!!pick}
-                            dayOff={l.dayOff}
-                            state={state}
-                            onClick={onCell}
-                          />
-                        </td>
-                      )
-                    })}
-                  </tr>
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
+                          교시
+                        </th>
+                        {cols.map((c) => (
+                          <th
+                            key={c.key}
+                            scope="col"
+                            className={cn(
+                              'h-9 border-b border-b-line-strong text-[13px] font-medium',
+                              !pick && c.group === marked
+                                ? 'bg-brand-50 text-brand-600'
+                                : 'bg-canvas',
+                            )}
+                          >
+                            {c.head}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {PERIODS.map((n) => (
+                        <tr key={n}>
+                          <th
+                            scope="row"
+                            className="sticky left-0 z-10 border-r border-b border-r-line-strong border-b-line bg-canvas font-mono text-[13px] font-medium text-fg-secondary"
+                          >
+                            {n}
+                            <span className="sr-only">교시</span>
+                          </th>
+                          {cols.map((c) => {
+                            const ref = { date: c.date, period_number: n, group_id: c.group }
+                            const cell = findCell(grid, ref)
+                            const state = stateOf(ref)
+                            return (
+                              <td
+                                key={c.key}
+                                className={cn('border-b border-line', pick ? 'p-0.5' : 'p-0')}
+                              >
+                                <CellButton
+                                  board={grid}
+                                  cell={cell}
+                                  cellRef={ref}
+                                  changes={changes}
+                                  tip={
+                                    state.look
+                                      ? state.reason
+                                      : cell &&
+                                        cellTip(index, { ...cell, date: c.date }, label(ref))
+                                  }
+                                  label={label(ref)}
+                                  small={!!pick}
+                                  dayOff={c.dayOff}
+                                  state={state}
+                                  onClick={onCell}
+                                />
+                              </td>
+                            )
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )
+          })}
         </div>
       )}
       {pick && swap.failed && (
@@ -495,7 +502,7 @@ export function TimetablePage() {
           한 주 더 보기
         </Button>
       )}
-      {!pick && lines[0]?.dayOff && (
+      {!pick && columns[0]?.dayOff && (
         <p className="text-sm text-fg-secondary">수업이 없는 날이에요.</p>
       )}
       {anyChange && <p className="text-xs text-fg-muted">노란 칸은 바뀐 수업이에요.</p>}
@@ -538,7 +545,7 @@ const DIALOGS = {
   cancel: CancelDialog,
   edit: EditDialog,
 }
-type Line = { key: string; head: string; date: string; group: number; dayOff: boolean }
+type Column = { key: string; head: string; date: string; group: number; dayOff: boolean }
 /** 고른 수업의 주 뒤로 볼 수 있는 가장 많은 주 */
 const MAX_AHEAD = 4
 
@@ -640,7 +647,12 @@ function CellButton({
       )}
     >
       <span
-        className={cn('w-full truncate font-medium', cell && !lesson && !look && 'text-changed-fg')}
+        className={cn(
+          'w-full font-medium',
+          // 열이 좁아 과목 이름이 잘리기 쉬우니, 자리가 남으면 두 줄까지 쓴다
+          note ? 'truncate' : 'line-clamp-2 leading-[1.25] break-keep wrap-anywhere',
+          cell && !lesson && !look && 'text-changed-fg',
+        )}
       >
         {text ||
           ((look === 'open' || look === 'wide' || look === 'moved') && (
