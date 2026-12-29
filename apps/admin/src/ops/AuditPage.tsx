@@ -5,7 +5,7 @@ import { useAuditLogs, useUsers, type AuditFilter } from './api'
 import { formatDateTime, todayKst } from './format'
 import { OpsPage } from './OpsPage'
 import { FIELD, QueryView, Table, TIME_CELL } from './parts'
-import { UserOptions } from './UsersPage'
+import { UserOptions } from './LoginsPage'
 
 /** ChangeLog.entity 이름. 목록에 없는 값은 그대로 보여 준다. */
 const ENTITIES: Record<string, string> = {

@@ -16,7 +16,6 @@ import type {
   OpsMaintenance,
   OpsMetrics,
   OpsPushLog,
-  OpsRolesUpdate,
   OpsSubscriptionSummary,
   OpsUser,
 } from '@timecode/api'
@@ -94,16 +93,10 @@ export const useTodayMetrics = () =>
   })
 export const useErrors = (limit: number) => useOps<OpsError[]>('/errors', { limit })
 
-// 사용자·권한
+// 로그인 기록
 export const useUsers = () => useOps<OpsUser[]>('/users')
 export const useLoginLogs = (params: { user_id?: string; from?: string }) =>
   useOps<OpsLoginLog[]>('/login-logs', params)
-export const useUpdateRoles = () =>
-  useOpsMutation(
-    ({ userId, ...body }: OpsRolesUpdate & { userId: number }) =>
-      request<OpsUser>('PUT', `/admin/ops/users/${userId}/roles`, { body }),
-    key('/users'),
-  )
 
 // API 토큰
 export const useTokens = () => useOps<OpsApiToken[]>('/tokens')

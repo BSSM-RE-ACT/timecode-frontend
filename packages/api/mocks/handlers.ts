@@ -9,6 +9,7 @@ import { assistantHandlers } from './assistant'
 import { feedbackHandlers } from './feedback'
 import { hoursHandlers } from './hours'
 import { masterHandlers } from './master'
+import { staffHandlers } from './staff'
 import { timetableHandlers } from './timetable'
 
 /**
@@ -87,6 +88,7 @@ export const handlers = [
 
   // 기준 데이터·엑셀 업로드 (TCF-7, mocks/master.ts)
   ...masterHandlers,
+  ...staffHandlers,
 
   // 시간표·선택 목록 (가상 샘플, mocks/timetable.ts)
   ...timetableHandlers,
