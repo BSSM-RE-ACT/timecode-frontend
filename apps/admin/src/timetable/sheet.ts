@@ -2,6 +2,7 @@ import { blockOf, type BoardCell, type BoardRead, type ChangeRead } from '@timec
 import { hasLesson, slotKey } from './board'
 import { BLOCK_PERIODS, PERIODS } from './week'
 
+type GroupRef = Pick<BoardRead['groups'][number], 'id' | 'grade'>
 export type SheetTarget = { kind: 'group' | 'teacher'; id: number }
 /** 인쇄 시간표 한 칸. lost = 원래 맡던 수업이 다른 시간·교사로 넘어가 빈 칸 */
 export type SheetCell = { cell: BoardCell; lost: boolean }
@@ -59,6 +60,24 @@ export function printUrl(week: string, targets: SheetTarget[]) {
   if (ids('teacher').length) query.push(`teachers=${ids('teacher').join(',')}`)
   return `/timetable/print?${query.join('&')}`
 }
+
+/** 여러 개를 한 번에 추가한다. 이미 고른 것도 새로 추가한 순서에 맞춰 옮긴다 */
+export const addTargets = (targets: SheetTarget[], added: SheetTarget[]): SheetTarget[] => [
+  ...targets.filter((t) => !added.some((a) => a.kind === t.kind && a.id === t.id)),
+  ...added,
+]
+
+/** 학급 추가 목록에서 고른 값: all = 전체, grade:1 = 1학년 전체, 그 밖은 학급 id */
+export function pickClasses(classes: GroupRef[], value: string): SheetTarget[] {
+  const grade = value.startsWith('grade:') ? Number(value.slice(6)) : null
+  return classes
+    .filter((g) => value === 'all' || (grade !== null ? g.grade === grade : g.id === Number(value)))
+    .map((g) => ({ kind: 'group', id: g.id }))
+}
+
+/** PDF로 저장할 때 파일 이름이 되는 문서 제목 */
+export const sheetTitle = (names: string[], week: string) =>
+  `${names[0]}${names.length > 1 ? ` 외 ${names.length - 1}개` : ''} 시간표 ${week}`
 
 /** 저장한 교체와 관련된 학급·교사 */
 export function changedTargets(changes: ChangeRead[]): SheetTarget[] {

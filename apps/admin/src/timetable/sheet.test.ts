@@ -1,6 +1,14 @@
 import { expect, it } from 'vitest'
 import type { BoardCell, BoardRead } from '@timecode/api'
-import { parseTargets, printUrl, sheetCells, sheetPeriods } from './sheet'
+import {
+  addTargets,
+  parseTargets,
+  pickClasses,
+  printUrl,
+  sheetCells,
+  sheetPeriods,
+  sheetTitle,
+} from './sheet'
 
 const D = '2026-11-16'
 const cell = (
@@ -78,4 +86,32 @@ it('방과후 수업이 있을 때만 방과후1·2 줄이 붙는다', () => {
   const b = board([cell(1, 1, 1), cell(8, 101, 5), cell(9, 101, 5)])
   expect(sheetPeriods(sheetCells(b, { kind: 'group', id: 1 }))).toHaveLength(7)
   expect(sheetPeriods(sheetCells(b, { kind: 'teacher', id: 5 })).slice(7)).toEqual([8, 10])
+})
+
+it('학급을 하나, 학년 전체, 전체로 고른다', () => {
+  const classes = [
+    { id: 1, grade: 1 },
+    { id: 2, grade: 1 },
+    { id: 3, grade: 2 },
+  ]
+  const ids = (value: string) => pickClasses(classes, value).map((t) => t.id)
+  expect(ids('3')).toEqual([3])
+  expect(ids('grade:1')).toEqual([1, 2])
+  expect(ids('all')).toEqual([1, 2, 3])
+  expect(ids('')).toEqual([])
+})
+
+it('이미 고른 학급은 두 번 넣지 않고, 같은 번호의 교사는 그대로 둔다', () => {
+  const group = (id: number) => ({ kind: 'group' as const, id })
+  const teacher = { kind: 'teacher' as const, id: 1 }
+  expect(addTargets([group(2), teacher], [group(1), group(2)])).toEqual([
+    teacher,
+    group(1),
+    group(2),
+  ])
+})
+
+it('PDF 파일 이름에 학급과 주를 적는다', () => {
+  expect(sheetTitle(['1학년 1반'], D)).toBe(`1학년 1반 시간표 ${D}`)
+  expect(sheetTitle(['1학년 1반', '1학년 2반'], D)).toBe(`1학년 1반 외 1개 시간표 ${D}`)
 })

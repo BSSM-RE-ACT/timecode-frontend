@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
 import { blockOf, periodName, type BoardRead } from '@timecode/api'
 import { Button, cn } from '@timecode/ui'
@@ -9,10 +9,13 @@ import { useBoard } from '../schedule/queries'
 import { indexBoard, slotKey, type BoardIndex } from './board'
 import { Select } from './Select'
 import {
+  addTargets,
   parseTargets,
+  pickClasses,
   printUrl,
   sheetCells,
   sheetPeriods,
+  sheetTitle,
   type SheetCell,
   type SheetTarget,
 } from './sheet'
@@ -37,12 +40,27 @@ export function PrintPage() {
       ? board?.groups.find((g) => g.id === t.id)?.name
       : board?.teachers.find((x) => x.id === t.id)?.name
   const show = (next: SheetTarget[]) => setParams(printUrl(week, next).split('?')[1]!)
-  const add = (kind: SheetTarget['kind'], value: string) => {
-    const id = Number(value)
-    if (id && !targets.some((t) => t.kind === kind && t.id === id)) show([...targets, { kind, id }])
-  }
+  const add = (added: SheetTarget[]) => show(addTargets(targets, added))
+  const classes = board ? classesOf(board) : []
+  const grades = [...new Set(classes.flatMap((g) => g.grade ?? []))].sort((a, b) => a - b)
   // 지워진 학급·교사가 주소에 남아 있으면 건너뛴다
   const sheets = targets.filter((t) => nameOf(t))
+
+  // 브라우저가 문서 제목을 PDF 파일 이름으로 쓴다
+  const title = sheets.length
+    ? sheetTitle(
+        sheets.map((t) => nameOf(t)!),
+        week,
+      )
+    : null
+  useEffect(() => {
+    if (!title) return
+    const before = document.title
+    document.title = title
+    return () => {
+      document.title = before
+    }
+  }, [title])
 
   return (
     <>
@@ -50,13 +68,13 @@ export function PrintPage() {
       <div className="print:hidden">
         <Page
           title="시간표 인쇄"
-          description="A4 가로 한 장에 하나씩 인쇄돼요. 바뀐 칸은 노랑과 ‘변경’으로 표시돼요."
+          description="A4 가로 한 장에 하나씩 나와요. 인쇄 창의 대상에서 ‘PDF로 저장’을 고르면 파일로 받아요. 바뀐 칸은 노랑과 ‘변경’으로 표시돼요."
           tabs={TABS.timetable}
           actions={
             <>
               <WeekNav week={week} onChange={setWeek} />
               <Button size="sm" disabled={!sheets.length} onClick={() => window.print()}>
-                인쇄
+                PDF 저장 · 인쇄{sheets.length > 1 && ` (${sheets.length}장)`}
               </Button>
             </>
           }
@@ -70,10 +88,16 @@ export function PrintPage() {
               <Select
                 aria-label="학급 추가"
                 value=""
-                onChange={(e) => add('group', e.target.value)}
+                onChange={(e) => add(pickClasses(classes, e.target.value))}
               >
                 <option value="">학급 추가</option>
-                {classesOf(board).map((g) => (
+                <option value="all">전체 학급</option>
+                {grades.map((n) => (
+                  <option key={n} value={`grade:${n}`}>
+                    {n}학년 전체
+                  </option>
+                ))}
+                {classes.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
                   </option>
@@ -82,7 +106,7 @@ export function PrintPage() {
               <Select
                 aria-label="교사 추가"
                 value=""
-                onChange={(e) => add('teacher', e.target.value)}
+                onChange={(e) => add([{ kind: 'teacher', id: Number(e.target.value) }])}
               >
                 <option value="">교사 추가</option>
                 {board.teachers.map((t) => (
@@ -102,6 +126,15 @@ export function PrintPage() {
                   {nameOf(t)} <span className="text-fg-muted">×</span>
                 </button>
               ))}
+              {sheets.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => show([])}
+                  className="h-8 px-2 text-[13px] text-fg-secondary hover:underline"
+                >
+                  모두 빼기
+                </button>
+              )}
               {sheets.length === 0 && (
                 <p className="text-sm text-fg-muted">인쇄할 학급이나 교사를 골라 주세요.</p>
               )}
