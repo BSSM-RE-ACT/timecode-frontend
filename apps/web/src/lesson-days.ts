@@ -77,6 +77,15 @@ export function readLessonDays(data: unknown, week: string): LessonDay[] {
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 
+export type Homeroom = { id: number; name: string }
+
+/** 담임을 맡은 반. 담임이 아니면 null */
+function readHomeroom({ homeroom }: { homeroom?: Partial<Homeroom> | null }): Homeroom | null {
+  return typeof homeroom?.id === 'number' && typeof homeroom.name === 'string'
+    ? { id: homeroom.id, name: homeroom.name }
+    : null
+}
+
 /** 내 수업. 바뀐 칸에 원래 수업을 함께 보여 주려고 GridDay로 읽는다 (기기에 저장하지 않는다) */
 export async function fetchMyLessons(week: string, signal: AbortSignal) {
   const params = new URLSearchParams({ week })
@@ -84,5 +93,5 @@ export async function fetchMyLessons(week: string, signal: AbortSignal) {
   if (!response.ok) throw new WeeklyRequestError(response.status)
   const data = await response.json()
   readLessonDays(data, week) // 응답 형식 검사
-  return readGridDays(data)
+  return { days: readGridDays(data), homeroom: readHomeroom(data) }
 }

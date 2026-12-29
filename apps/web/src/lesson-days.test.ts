@@ -41,12 +41,17 @@ it('교사 식별자를 보내지 않고 로그인 세션으로 조회한다', a
   const request = vi.fn(async () => Response.json({ days: [] }))
   vi.stubGlobal('fetch', request)
   const { signal } = new AbortController()
-  expect(await fetchMyLessons(week, signal)).toEqual([])
+  expect(await fetchMyLessons(week, signal)).toEqual({ days: [], homeroom: null })
   expect(request).toHaveBeenCalledWith('/api/timetable/me?week=' + week, {
     credentials: 'include',
     cache: 'no-store',
     signal,
   })
+})
+it('담임 반이 있으면 함께 돌려준다', async () => {
+  const homeroom = { id: 3, name: '1학년 3반' }
+  vi.stubGlobal('fetch', async () => Response.json({ days: [], homeroom }))
+  expect(await fetchMyLessons(week, new AbortController().signal)).toEqual({ days: [], homeroom })
 })
 it.each([403, 409])('명단 연결 오류 %i를 보존한다', async (status) => {
   vi.stubGlobal('fetch', async () => new Response(null, { status }))

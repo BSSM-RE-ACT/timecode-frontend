@@ -100,12 +100,17 @@ export const timetableHandlers = [
   http.get('/api/subjects', () => HttpResponse.json(sample.subjects)),
   http.get('/api/periods', () => HttpResponse.json([...sample.periods, ...AFTERSCHOOL_PERIODS])),
 
-  // 목 로그인 계정은 샘플 시간표의 첫 번째 선생님 수업에 연결한다.
-  http.get('/api/timetable/me', ({ request }) =>
-    isMockTeacherLoggedIn()
-      ? timetable('teachers', String(sample.teachers[0]?.id), new URL(request.url))
-      : new HttpResponse(null, { status: 401 }),
-  ),
+  // 목 로그인 계정은 샘플 시간표의 첫 번째 선생님이고, 첫 번째 반의 담임이다.
+  http.get('/api/timetable/me', async ({ request }) => {
+    if (!isMockTeacherLoggedIn()) return new HttpResponse(null, { status: 401 })
+    const response = timetable('teachers', String(sample.teachers[0]?.id), new URL(request.url))
+    if (!response.ok) return response
+    const [group] = sample.groups
+    return HttpResponse.json({
+      ...((await response.json()) as object),
+      homeroom: group ? { id: group.id, name: group.name } : null,
+    })
+  }),
   http.get('/api/timetable/groups/:id', ({ params, request }) =>
     timetable('groups', String(params.id), new URL(request.url)),
   ),

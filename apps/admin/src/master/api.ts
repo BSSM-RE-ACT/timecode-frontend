@@ -22,6 +22,8 @@ export type Group = Versioned & {
   grade: number
   name: string
   home_room_id: number | null
+  /** 담임 */
+  homeroom_teacher_id: number | null
 }
 export type Roster = Versioned & {
   id: number
