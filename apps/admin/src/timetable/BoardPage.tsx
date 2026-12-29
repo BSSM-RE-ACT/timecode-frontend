@@ -96,7 +96,7 @@ export function BoardPage() {
         <Skeleton />
       ) : (
         <div className="flex flex-col gap-6">
-          <div className="sticky top-12 z-30 bg-canvas md:top-0">
+          <div className="sticky top-(--topbar) z-30 bg-canvas">
             <SwapPanel
               key={draft.pairId}
               board={board}

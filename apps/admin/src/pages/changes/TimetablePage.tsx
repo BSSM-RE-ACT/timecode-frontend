@@ -625,7 +625,7 @@ function CellButton({
       onClick={() => onClick(cellRef)}
       className={cn(
         // 위에 붙은 줄과 왼쪽 열에 가리지 않게 스크롤 여백을 둔다
-        'scroll-mt-48 scroll-mb-4 scroll-ml-16 max-md:scroll-mt-80',
+        'scroll-mt-60 scroll-mb-4 scroll-ml-16 max-md:scroll-mt-80',
         'flex w-full flex-col justify-center overflow-hidden text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500',
         small
           ? 'h-[60px] rounded-cell px-2.5 text-[13px] leading-[1.35]'

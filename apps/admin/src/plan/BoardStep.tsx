@@ -222,7 +222,7 @@ export function BoardStep({ plan, store, data, term }: Props) {
         </section>
       )}
 
-      <div className="sticky top-12 z-30 flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-line bg-canvas py-2 text-sm md:top-0">
+      <div className="sticky top-(--topbar) z-30 flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-line bg-canvas py-2 text-sm">
         {card === -1 ? (
           <p className="text-fg-secondary">
             {problem || '수업을 누르면 옮길 수 있는 칸이 점선으로 보여요. 끌어 놓아도 돼요.'}

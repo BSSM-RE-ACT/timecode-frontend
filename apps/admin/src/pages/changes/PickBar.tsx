@@ -99,7 +99,7 @@ export function PickBar({
   }
   const code = index.groupCode
   const box =
-    'sticky top-0 z-30 flex min-h-28 flex-col justify-center gap-3 rounded-md bg-brand-50 px-4 py-3 max-md:top-12'
+    'sticky top-(--topbar) z-30 flex min-h-28 flex-col justify-center gap-3 rounded-md bg-brand-50 px-4 py-3'
   const cancel = (
     <Button type="button" size="sm" variant="secondary" onClick={onClose}>
       취소
