@@ -121,7 +121,11 @@ function Planner({ term, terms, data }: { term: Term; terms: Term[]; data: PlanD
           submitLabel="비우기"
           pending={false}
           onClose={() => setResetting(false)}
-          onSubmit={store.reset}
+          onSubmit={() => {
+            // 비운 뒤에도 이 컴포넌트는 남아 있어서, 창을 닫지 않으면 새로 시작할 때 또 뜬다
+            setResetting(false)
+            store.reset()
+          }}
         >
           <p className="text-sm leading-[1.5] text-fg-secondary">
             {term.code} 학기에 짜던 수업 목록과 배치가 이 브라우저에서 사라지고 되돌릴 수 없어요.
