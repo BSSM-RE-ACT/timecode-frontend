@@ -108,7 +108,9 @@ export function PickBar({
 
   if (!pick.target) {
     const { best } = swap
-    const lesson = hasLesson(findCell(board, pick.cell))
+    const cell = findCell(board, pick.cell)
+    const lesson = hasLesson(cell)
+    const room = lesson && index.roomName(cell.room_id)
     const shown = actions.filter((a) => expanded || !a.more)
     const total = Object.values(counts).reduce((a, b) => a + b, 0)
     return (
@@ -118,6 +120,7 @@ export function PickBar({
             <p className="font-medium">
               {code(pick.cell.group_id)}반 {slot(sources.length ? sources : [pick.cell])}{' '}
               {cancelled ? '휴강' : text(pick.cell)}
+              {room && ` · ${room}`}
             </p>
             {swap.movable ? (
               <p className="mt-0.5 text-[13px] text-fg-secondary">

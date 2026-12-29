@@ -20,12 +20,14 @@ export type HistoryRow = {
   tag: Tag
   /** 되돌리기 요청을 보낼 곳. 되돌릴 수 없으면 null */
   revert: { type: 'log' | 'batch'; id: number } | null
-  /** 새 학기 시간표에서 저장한 묶음 */
+  /** 기본 시간표를 화면에서 저장한 묶음 (새 학기 시간표, 교실 변경) */
   plan?: boolean
 }
 
 /** 새 학기 시간표에서 저장한 묶음 (백엔드 term_plan.py의 SHEET). 업로드와 같은 방식으로 되돌린다 */
 const PLAN = '시간표 짜기'
+/** 기본 시간표의 교실만 바꾼 묶음 (백엔드 base_rooms.py의 SHEET) */
+const ROOMS = '교실 변경'
 
 const WEEKDAYS = ['', '월', '화', '수', '목', '금']
 const CHANGE_TAGS: Record<ChangeRead['type'], Tag> = {
@@ -144,21 +146,28 @@ export function historyRows(logs: LogRead[], batches: ImportBatchRead[], names: 
     ...describe(group, names),
     revert: group.every((l) => l.can_revert) ? { type: 'log', id: group[0]!.id } : null,
   }))
-  const uploads = batches.map((b): HistoryRow => ({
-    ...(PLAN in b.row_counts && { plan: true }),
-    key: `batch-${b.id}`,
-    at: b.committed_at,
-    user: b.user_name,
-    source: b.source,
-    target: PLAN in b.row_counts ? '기본 시간표' : '업로드',
-    text:
+  const uploads = batches.map((b): HistoryRow => {
+    const undone = b.reverted_at ? ' · 되돌림' : ''
+    const saved =
       PLAN in b.row_counts
-        ? `새 학기 시간표 ${b.row_counts[PLAN]!.toLocaleString()}칸 저장${b.reverted_at ? ' · 되돌림' : ''}`
-        : `${Object.entries(b.row_counts)
-            .map(([sheet, n]) => `${sheet} ${n.toLocaleString()}행`)
-            .join(', ')} (업로드 #${b.id})${b.reverted_at ? ' · 되돌림' : ''}`,
-    tag: { label: PLAN in b.row_counts ? '저장' : '업로드', tone: 'plain' },
-    revert: b.reverted_at ? null : { type: 'batch', id: b.id },
-  }))
+        ? `새 학기 시간표 ${b.row_counts[PLAN]!.toLocaleString()}칸 저장`
+        : ROOMS in b.row_counts
+          ? `매주 교실 변경 ${b.row_counts[ROOMS]!.toLocaleString()}칸`
+          : null
+    const sheets = Object.entries(b.row_counts)
+      .map(([sheet, n]) => `${sheet} ${n.toLocaleString()}행`)
+      .join(', ')
+    return {
+      ...(saved && { plan: true }),
+      key: `batch-${b.id}`,
+      at: b.committed_at,
+      user: b.user_name,
+      source: b.source,
+      target: saved ? '기본 시간표' : '업로드',
+      text: (saved ?? `${sheets} (업로드 #${b.id})`) + undone,
+      tag: { label: saved ? '저장' : '업로드', tone: 'plain' },
+      revert: b.reverted_at ? null : { type: 'batch', id: b.id },
+    }
+  })
   return [...rows, ...uploads].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 }

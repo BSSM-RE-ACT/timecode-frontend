@@ -36,6 +36,14 @@ type Props<K extends ResourceName> = {
   toBody: (values: FormValues) => Record<string, unknown>
   /** 문제가 있으면 보여 줄 문구 */
   validate?: (values: FormValues, others: Resources[K][]) => string | null
+  /** 입력 칸 아래에 더 보여 줄 것. set 은 넘긴 값만 바꾼다 */
+  extra?: (
+    row: Resources[K] | null,
+    values: FormValues,
+    set: (values: FormValues) => void,
+  ) => ReactNode
+  /** 본문보다 먼저 저장할 것 */
+  beforeSave?: (row: Resources[K] | null, values: FormValues) => Promise<void>
   deleteNote?: string
   note?: ReactNode
   /** 같이 필요한 다른 목록 */
@@ -85,7 +93,11 @@ export function ResourcePage<K extends Exclude<ResourceName, 'holidays' | 'day-s
     setProblem(found)
     if (found) return
     const body = props.toBody(values)
-    save.mutate(row ? { key: row.id, body: { ...body, version: row.version } } : { body }, {
+    const before = () => props.beforeSave?.(row, values) ?? Promise.resolve()
+    const input = row
+      ? { key: row.id, body: { ...body, version: row.version }, before }
+      : { body, before }
+    save.mutate(input, {
       onSuccess: () => {
         setEditing(null)
         toast.show(
@@ -168,6 +180,9 @@ export function ResourcePage<K extends Exclude<ResourceName, 'holidays' | 'day-s
               }
             />
           ))}
+          {props.extra?.(editing.row, editing.values, (values) =>
+            setEditing({ ...editing, values: { ...editing.values, ...values } }),
+          )}
         </FormDialog>
       )}
 

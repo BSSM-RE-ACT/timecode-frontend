@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { BoardRead, CellRef } from '@timecode/api'
 import { shortDate } from '../../schedule/dates'
 import { namesOf } from '../../schedule/names'
-import { findCell, findDay, sameRef } from '../../timetable/board'
-import { editChanges, lessonRun } from './cellChange'
+import { findCell } from '../../timetable/board'
+import { busyAt, editChanges, lessonRun, roomChanges, withMates } from './cellChange'
 import { CheckLine } from './CheckLine'
 import { ChangeDialog, MemoInput, More, TogetherCheck } from './ChangeDialog'
 import { hasLesson } from './changeForm'
@@ -28,15 +28,7 @@ export function EditDialog({ board, cell: ref, onClose }: Props) {
   const team = (cell?.teacher_ids.length ?? 0) > 1
 
   // 같은 시간 다른 반 수업에 쓰이는 교사·교실
-  const others = sources.flatMap(
-    (s) =>
-      findDay(board, s.date)?.cells.filter(
-        (c) =>
-          hasLesson(c) &&
-          c.period_number === s.period_number &&
-          !sameRef({ ...c, date: s.date }, s),
-      ) ?? [],
-  )
+  const others = busyAt(board, sources)
   const options = <T extends { id: number; name: string }>(
     list: T[],
     keep: number | null | undefined,
@@ -52,8 +44,12 @@ export function EditDialog({ board, cell: ref, onClose }: Props) {
     })
 
   const adding = !cell
+  const changes = editChanges(sources, cell, { subjectId, teacherId, roomId })
   const save = useSaveChanges(
-    editChanges(sources, cell, { subjectId, teacherId, roomId }),
+    // 교실만 바꾸면 합반인 다른 반도 함께 옮긴다
+    roomId && changes[0]?.type === 'room'
+      ? roomChanges(board, withMates(board, sources), roomId)
+      : changes,
     memo,
     adding ? '수업을 추가했어요' : '수업을 변경했어요',
     onClose,

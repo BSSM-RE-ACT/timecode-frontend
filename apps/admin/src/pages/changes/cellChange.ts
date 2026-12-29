@@ -113,6 +113,51 @@ export function substituteChanges(
 export const cancelChanges = (sources: CellRef[]): ChangeCreate[] =>
   sources.map((s) => ({ ...s, scope: 'group', type: 'cancel' }))
 
+/** 같은 시간에 같은 교사가 같은 과목을 가르치는 다른 반(합반)까지. 교실은 함께 바뀌어야 한다 */
+export function withMates(board: BoardRead, sources: CellRef[]): CellRef[] {
+  return sources.flatMap((s) => {
+    const me = findCell(board, s)
+    if (!hasLesson(me) || !me.teacher_ids.length) return [s]
+    const mates = (findDay(board, s.date)?.cells ?? []).filter(
+      (c) =>
+        hasLesson(c) &&
+        c.group_id !== s.group_id &&
+        c.period_number === s.period_number &&
+        c.subject_id === me.subject_id &&
+        String(c.teacher_ids) === String(me.teacher_ids),
+    )
+    return [s, ...mates.map((c) => ({ ...s, group_id: c.group_id }))]
+  })
+}
+
+/** cells 와 같은 시간에 있는 다른 수업. 그 교사·교실은 쓸 수 없다 */
+export function busyAt(board: BoardRead, cells: CellRef[]): BoardCell[] {
+  const mine = new Set(cells.map(refKey))
+  const times = new Map(cells.map((c) => [`${c.date}|${c.period_number}`, c]))
+  return [...times.values()].flatMap(
+    (t) =>
+      findDay(board, t.date)?.cells.filter(
+        (c) =>
+          hasLesson(c) &&
+          c.period_number === t.period_number &&
+          !mine.has(refKey({ ...c, date: t.date })),
+      ) ?? [],
+  )
+}
+
+/** 교실변경: 칸마다 1건. 이미 그 교실인 칸은 뺀다 */
+export const roomChanges = (board: BoardRead, cells: CellRef[], roomId: number): ChangeCreate[] =>
+  cells
+    .filter((s) => findCell(board, s)?.room_id !== roomId)
+    .map(({ date, period_number, group_id }) => ({
+      date,
+      period_number,
+      group_id,
+      scope: 'group',
+      type: 'room',
+      room_id: roomId,
+    }))
+
 export type LessonEdit = {
   subjectId: number | null
   teacherId: number | null
@@ -129,10 +174,11 @@ export function editChanges(
   const room = roomId && roomId !== old?.room_id ? { room_id: roomId } : {}
   const make = (rest: Omit<ChangeCreate, 'date' | 'scope'>) =>
     sources.map((s): ChangeCreate => ({ ...s, scope: 'group', ...rest }))
-  if (!subjectId || !teacherId) return []
   const lead = old?.teacher_ids[0]
-  if (old && subjectId === old.subject_id && teacherId === lead)
+  // 교사가 없는 수업도 교실만은 바꿀 수 있다
+  if (old && subjectId === old.subject_id && teacherId === (lead ?? null))
     return room.room_id ? make({ type: 'room', ...room }) : []
+  if (!subjectId || !teacherId) return []
   return make({
     type: 'substitute',
     teacher_id: lead,
