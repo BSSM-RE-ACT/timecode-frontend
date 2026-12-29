@@ -5,6 +5,7 @@ import {
   brokenRun,
   busyAt,
   cancelChanges,
+  changedDates,
   changedSince,
   checkRun,
   editChanges,
@@ -222,4 +223,15 @@ it('교실만 바꾸면 합반인 반도 함께, 다른 수업이 쓰는 교실�
   ])
   expect(roomChanges(day, cells, 5)).toEqual([])
   expect(busyAt(day, cells).map((c) => c.room_id)).toEqual([3])
+})
+
+describe('changedDates', () => {
+  const changed = (group: number) => cell(6, group, 10, 100, { status: 'changed' })
+  it('바뀐 수업이 있는 날만 알려 준다', () => {
+    expect(changedDates(board(), [{ id: 1 }])).toEqual([])
+    expect(changedDates(board([changed(1)]), [{ id: 1 }])).toEqual([TUE])
+  })
+  it('보고 있지 않은 반의 변경은 세지 않는다', () => {
+    expect(changedDates(board([changed(2)]), [{ id: 1 }])).toEqual([])
+  })
 })

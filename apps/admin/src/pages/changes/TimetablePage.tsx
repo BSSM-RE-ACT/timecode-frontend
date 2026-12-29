@@ -15,7 +15,7 @@ import { Select } from '../../timetable/Select'
 import { LoadError, Skeleton } from '../../timetable/States'
 import { TipLayer } from '../../timetable/TipLayer'
 import { classesOf, PERIODS, slotLabel } from '../../timetable/week'
-import { changedSince, lessonsAt, markOf, revertible } from './cellChange'
+import { changedDates, changedSince, lessonsAt, markOf, revertible } from './cellChange'
 import { CancelDialog } from './CancelDialog'
 import { hasLesson } from './changeForm'
 import { dateParam } from './dateParam'
@@ -275,6 +275,7 @@ export function TimetablePage() {
       ),
   )
   const weekDays = [0, 1, 2, 3, 4].map((i) => addDays(week, i))
+  const changedDays = board ? changedDates(board, rows) : []
   const close = () => {
     setOpen(null)
     clear()
@@ -364,11 +365,16 @@ export function TimetablePage() {
                   key={d}
                   type="button"
                   aria-pressed={d === date}
-                  className={chip(d === date)}
+                  className={cn('relative', chip(d === date))}
                   onClick={() => go(d)}
                 >
                   {dayName(d)} {Number(d.slice(8))}
                   {d === today() && <span className="block text-[10px] leading-none">오늘</span>}
+                  {changedDays.includes(d) && (
+                    <span className="absolute top-1 right-1 size-1.5 rounded-full bg-changed">
+                      <span className="sr-only">바뀐 수업 있음</span>
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -519,6 +525,21 @@ export function TimetablePage() {
         <p className="text-sm text-fg-secondary">수업이 없는 날이에요.</p>
       )}
       {anyChange && <p className="text-xs text-fg-muted">노란 칸은 바뀐 수업이에요.</p>}
+      {!pick && !anyChange && changedDays.length > 0 && (
+        <p className="text-[13px] text-fg-secondary">
+          이날은 바뀐 수업이 없어요. 이 주에 바뀐 날:{' '}
+          {changedDays.map((d) => (
+            <button
+              key={d}
+              type="button"
+              className="mr-2 font-medium text-fg underline underline-offset-2"
+              onClick={() => go(d)}
+            >
+              {dayName(d)} {Number(d.slice(8))}
+            </button>
+          ))}
+        </p>
+      )}
 
       {menu && <PopupMenu title="다른 작업" anchor={menu} items={others} onClose={closeMenu} />}
       {open && (pick ? swap.board : board) && (
@@ -659,7 +680,7 @@ function CellButton({
         look === 'wide' && 'hover:bg-brand-50',
         look === 'dim' && 'cursor-default',
         mark &&
-          (!look || look === 'open' || look === 'wide') &&
+          (!look || look === 'open' || look === 'wide' || look === 'dim') &&
           'inset-shadow-[2px_0_0_var(--color-changed)]',
       )}
     >

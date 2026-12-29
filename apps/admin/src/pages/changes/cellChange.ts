@@ -202,6 +202,14 @@ export function markOf(cell: BoardCell, changes: Map<number, ChangeRead>): Mark 
   return '변경'
 }
 
+/** 보고 있는 반들의 수업이 바뀐 날. 하루씩 보는 표에서 다른 날의 변경을 알려 준다 */
+export function changedDates(board: BoardRead, groups: { id: number }[]): string[] {
+  const ids = new Set(groups.map((g) => g.id))
+  return board.days
+    .filter((d) => d.cells.some((c) => ids.has(c.group_id) && c.status !== 'normal'))
+    .map((d) => d.date)
+}
+
 /** 이 칸만 되돌릴 수 있는 변경. 전교·교사 단위 변경은 다른 칸까지 바뀌어 이력에서 되돌린다 */
 export function revertible(cell: BoardCell, changes: Map<number, ChangeRead>): ChangeRead | null {
   const last = changes.get(cell.change_ids.at(-1)!)
