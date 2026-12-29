@@ -65,11 +65,11 @@ export function PrintPage() {
 
   return (
     <>
-      <style>{'@page { size: A4 landscape; margin: 12mm }'}</style>
+      <style>{'@page { size: A4 portrait; margin: 16mm }'}</style>
       <div className="print:hidden">
         <Page
           title="시간표 인쇄"
-          description="A4 가로 한 장에 하나씩 나와요. 인쇄 창의 대상에서 ‘PDF로 저장’을 고르면 파일로 받아요. 바뀐 칸은 노랑과 ‘변경’으로 표시돼요."
+          description="A4 세로 한 장에 하나씩 나와요. 인쇄 창의 대상에서 ‘PDF로 저장’을 고르면 파일로 받아요. 바뀐 칸은 노랑과 ‘변경’으로 표시돼요."
           tabs={TABS.timetable}
           actions={
             <>
@@ -174,8 +174,8 @@ function Sheet({ name, board, index, target, week }: SheetProps) {
   const cells = sheetCells(board, target)
   const periods = sheetPeriods(cells)
   return (
-    <section className="break-after-page last:break-after-auto">
-      <header className="mb-3 flex items-baseline justify-between">
+    <section className="w-full max-w-[178mm] break-after-page last:break-after-auto">
+      <header className="mb-[6mm] flex items-baseline justify-between">
         <h2 className="text-[14pt] font-bold text-fg">{name} 주간 시간표</h2>
         <p className="font-mono text-[9.5pt] text-fg-secondary">
           {week.slice(0, 4)}. {weekLabel(week)}
@@ -183,12 +183,15 @@ function Sheet({ name, board, index, target, week }: SheetProps) {
       </header>
       <table className="w-full table-fixed border-collapse border border-line-strong text-fg print:w-[calc(100%-1px)]">
         <colgroup>
-          <col className="w-14" />
+          <col className="w-[13mm]" />
         </colgroup>
         <thead>
           <tr>
             <th
-              className={cn('h-8 border border-line bg-subtle text-[8pt] font-medium', KEEP_COLOR)}
+              className={cn(
+                'h-[10mm] border border-line bg-subtle text-[8pt] font-medium',
+                KEEP_COLOR,
+              )}
             >
               교시
             </th>
@@ -211,8 +214,8 @@ function Sheet({ name, board, index, target, week }: SheetProps) {
                 scope="row"
                 className={cn(
                   `border border-line bg-subtle ${KEEP_COLOR}`,
-                  // 방과후 줄이 붙어도 A4 가로 한 장에 들어가야 한다
-                  periods.length > 7 ? 'h-[17.5mm]' : 'h-[22.5mm]',
+                  // 방과후 줄이 붙어도 A4 세로 한 장에 들어가야 한다
+                  periods.length > 7 ? 'h-[26mm]' : 'h-[33mm]',
                   blockOf(n) ? 'text-[8pt] font-medium' : 'font-mono text-[9.5pt]',
                 )}
               >
@@ -225,12 +228,12 @@ function Sheet({ name, board, index, target, week }: SheetProps) {
                   <td
                     key={d.date}
                     className={cn(
-                      'relative overflow-hidden border border-line px-1 text-center align-middle',
+                      'relative overflow-hidden border border-line px-[2mm] text-center align-middle',
                       changed && `bg-changed-bg ${KEEP_COLOR}`,
                     )}
                   >
                     {changed && (
-                      <span className="absolute top-1 right-1.5 text-[6.5pt] text-changed-fg">
+                      <span className="absolute top-[1.5mm] right-[2mm] text-[6.5pt] text-changed-fg">
                         변경
                       </span>
                     )}
@@ -278,7 +281,9 @@ function SheetLesson({
         <p className="text-[14pt] leading-tight font-bold">
           {lost && cell.status !== 'cancelled' ? '수업 없음' : '휴강'}
         </p>
-        {original && <p className="text-[9.5pt] text-fg-secondary line-through">{original}</p>}
+        {original && (
+          <p className="mt-[2mm] text-[9.5pt] text-fg-secondary line-through">{original}</p>
+        )}
       </>
     )
   const who =
@@ -290,11 +295,13 @@ function SheetLesson({
   const showRoom = room && (onlyRoom || room !== `${index.groupCode(cell.group_id)}교실`)
   return (
     <>
-      <p className="text-[20pt] leading-[1.15] font-bold">{subject(cell.subject_id)}</p>
-      {who && <p className="text-[12.5pt] leading-tight font-medium">{who}</p>}
-      {showRoom && <p className="text-[8pt] leading-tight text-fg-secondary">{room}</p>}
+      <p className="text-[20pt] leading-none font-bold">{subject(cell.subject_id)}</p>
+      {who && <p className="mt-[2.5mm] text-[12.5pt] leading-none font-medium">{who}</p>}
+      {showRoom && <p className="mt-[2mm] text-[8pt] leading-none text-fg-secondary">{room}</p>}
       {kind === 'group' && cell.status === 'changed' && original && (
-        <p className="truncate text-[8pt] leading-tight text-fg-secondary">원래 {original}</p>
+        <p className="mt-[1.5mm] truncate text-[8pt] leading-tight text-fg-secondary">
+          원래 {original}
+        </p>
       )}
     </>
   )
