@@ -98,6 +98,8 @@ describe('historyRows', () => {
     })
     const [plan] = historyRows([], [{ ...batch, row_counts: { '시간표 짜기': 372 } }], names)
     expect(plan).toMatchObject({ plan: true, text: '새 학기 시간표 372칸 저장' })
+    const [moved] = historyRows([], [{ ...batch, row_counts: { '교실 변경': 12 } }], names)
+    expect(moved).toMatchObject({ plan: true, text: '매주 교실 변경 12칸' })
     const done = historyRows([], [{ ...batch, reverted_at: '2026-11-18T00:00:00Z' }], names)
     expect(done[0]!.revert).toBeNull()
   })

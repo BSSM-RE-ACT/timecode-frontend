@@ -122,6 +122,17 @@ export class ScheduleDb {
   logs: StoredLog[] = []
   ops: Op[] = []
   batches: ImportBatchRead[]
+  /** 매주 바꾼 교실 (mocks/plan.ts). 나중 것이 이긴다 */
+  rooms: {
+    batch: number
+    from: string
+    weekday: number
+    period: number
+    group: number
+    room_id: number
+  }[] = []
+  /** 묶음을 되돌릴 때 함께 할 일 */
+  onRevert = new Map<number, () => void>()
   periodSets: PeriodSetRead[]
   /** 방과후 강좌. 편성은 되돌리기·이력에 넣지 않았다 */
   courses: CourseRead[] = seedCourses()
@@ -363,6 +374,16 @@ export class ScheduleDb {
     for (const [group, days] of Object.entries(sampleGroups))
       for (const c of days[weekday(date) - 1]?.cells ?? []) {
         const base = lesson(c.original ?? c)
+        const moved = this.rooms
+          .filter(
+            (r) =>
+              r.group === Number(group) &&
+              r.weekday === weekday(date) &&
+              r.period === c.period_number &&
+              r.from <= date,
+          )
+          .at(-1)
+        if (moved) base.room_id = moved.room_id
         if (periods.includes(c.period_number))
           cells.push({
             ...base,
@@ -971,6 +992,8 @@ export class ScheduleDb {
     if (!batch) throw new MockError(404, '업로드 이력을 찾을 수 없습니다')
     if (batch.reverted_at) throw new MockError(409, '이미 되돌린 업로드입니다')
     batch.reverted_at = new Date().toISOString()
+    this.rooms = this.rooms.filter((r) => r.batch !== id)
+    this.onRevert.get(id)?.()
   }
 
   undo() {

@@ -26,11 +26,12 @@ import { optionCrossesLunch } from './options'
 import { Legend, PickBar, type Action } from './PickBar'
 import { PopupMenu, type MenuItem } from './PopupMenu'
 import { RangeDialog } from './RangeDialog'
+import { RoomDialog } from './RoomDialog'
 import { SubstituteDialog } from './SubstituteDialog'
 import { pickOf, useSwapPick, type Pick } from './useSwapPick'
 
 type Open =
-  | { kind: 'substitute' | 'cancel' | 'edit'; cell: CellRef }
+  | { kind: 'substitute' | 'cancel' | 'room' | 'edit'; cell: CellRef }
   | { kind: 'range' }
   | { kind: 'moveDay'; cell?: CellRef }
 
@@ -166,7 +167,8 @@ export function TimetablePage() {
         ]
       : []
     if (cell?.locked) return locking
-    const show = (kind: 'substitute' | 'cancel' | 'edit') => () => setOpen({ kind, cell: ref })
+    const show = (kind: 'substitute' | 'cancel' | 'room' | 'edit') => () =>
+      setOpen({ kind, cell: ref })
     const last = cell && revertible(cell, changes)
     const items: Action[] = cell?.change_ids.length
       ? [
@@ -181,7 +183,8 @@ export function TimetablePage() {
       items.push(
         { label: '결보강', run: show('substitute') },
         { label: '휴강', run: show('cancel') },
-        { label: '과목·교실 변경', more: true, run: show('edit') },
+        { label: '교실 변경', run: show('room') },
+        { label: '과목·교사 변경', more: true, run: show('edit') },
         {
           label: '여러 수업 옮기기',
           more: true,
@@ -555,6 +558,7 @@ function OpenDialog({
 const DIALOGS = {
   substitute: SubstituteDialog,
   cancel: CancelDialog,
+  room: RoomDialog,
   edit: EditDialog,
 }
 type Column = { key: string; head: string; date: string; group: number; dayOff: boolean }
@@ -618,6 +622,7 @@ function CellButton({
   const subject = board.subjects.find((s) => s.id === cell?.subject_id)?.name ?? ''
   const teachers =
     cell?.teacher_ids.map((id) => board.teachers.find((t) => t.id === id)?.name ?? '?') ?? []
+  const room = board.rooms.find((r) => r.id === cell?.room_id)?.name
   // 미리 보는 칸은 아직 저장한 변경이 아니다
   const kind =
     mark && mark !== '휴강' && mark !== '행사' && look !== 'moved' && look !== 'source'
@@ -678,7 +683,14 @@ function CellButton({
             look !== 'source' && look !== 'dim' && 'text-fg-secondary',
           )}
         >
-          {[lesson && teachers.join(', '), cell.locked && '고정'].filter(Boolean).join(' · ')}
+          {[
+            // 교실만 바뀐 칸은 어디로 바뀌었는지가 먼저 보여야 한다
+            kind === '교실' && room,
+            lesson && teachers.join(', '),
+            cell.locked && '고정',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
       )}
       {note && (

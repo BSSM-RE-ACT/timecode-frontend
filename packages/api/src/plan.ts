@@ -30,3 +30,11 @@ export type PlanWrite = {
   replaces: { id: number; version: number }[]
 }
 export type PlanSaved = { batch_id: number; created: number; replaced: number }
+
+/** 고른 칸의 교실만 effective_from부터 매주 바꾼다. 지난 시간표는 그대로 남는다 */
+export type RoomsWrite = {
+  effective_from: string
+  /** room_id 가 null 이면 학급 홈교실 */
+  slots: { id: number; version: number; room_id: number | null }[]
+}
+export type RoomsSaved = { batch_id: number; changed: number }

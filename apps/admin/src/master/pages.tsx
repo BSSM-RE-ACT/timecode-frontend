@@ -34,25 +34,6 @@ export function RoomsPage() {
   )
 }
 
-export function SubjectsPage() {
-  return (
-    <ResourcePage
-      resource="subjects"
-      title="과목"
-      noun="과목"
-      description="시간표에 쓰는 과목 이름"
-      searchPlaceholder="과목 검색"
-      searchText={(s) => s.name}
-      nameOf={(s) => s.name}
-      columns={[{ label: '이름', render: (s) => s.name }]}
-      fields={() => [{ name: 'name', label: '이름', required: true }]}
-      toForm={(s) => ({ name: s?.name ?? '' })}
-      toBody={(v) => ({ name: v.name })}
-      validate={(v, others) => duplicate(v.name, others, '과목')}
-    />
-  )
-}
-
 const duplicate = (name: unknown, others: { name: string }[], noun: string) =>
   others.some((o) => o.name === name) ? `같은 이름의 ${josa(noun, '이', '가')} 있어요.` : null
 
