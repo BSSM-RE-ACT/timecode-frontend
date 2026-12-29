@@ -3,6 +3,7 @@ import type { BoardCell, BoardRead, ChangeRead } from '@timecode/api'
 import { indexBoard, refKey } from '../../timetable/board'
 import {
   brokenRun,
+  busyAt,
   cancelChanges,
   changedSince,
   checkRun,
@@ -11,7 +12,9 @@ import {
   lessonsAt,
   markOf,
   revertible,
+  roomChanges,
   substituteChanges,
+  withMates,
 } from './cellChange'
 import { previewDay } from './changeForm'
 
@@ -138,6 +141,12 @@ describe('결보강·수업변경', () => {
       { type: 'room', room_id: 8 },
     ])
   })
+  it('교사가 없는 수업도 교실만 바꿀 수 있다', () => {
+    const old = { ...cells[1]!, teacher_ids: [] }
+    expect(editChanges(one, old, { subjectId: 20, teacherId: null, roomId: 8 })).toMatchObject([
+      { type: 'room', room_id: 8 },
+    ])
+  })
   it('바뀐 게 없거나 덜 채우면 빈 배열', () => {
     expect(editChanges(one, cells[1], { subjectId: 20, teacherId: 200, roomId: 1 })).toEqual([])
     expect(editChanges(one, undefined, { subjectId: 20, teacherId: null, roomId: null })).toEqual(
@@ -188,4 +197,29 @@ it('고른 뒤 수업이 달라진 칸만 찾고, 고정만 바뀐 칸은 그대
   const seen = lessonsAt(of([1, 2, 3].map((n) => cell(n, 1, 1, 1))), refs)
   const now = of([cell(1, 1, 1, 1, { locked: true }), cell(2, 1, 1, 2), cell(4, 1, 1, 1)])
   expect([...changedSince(now, seen)]).toEqual(refs.slice(1).map(refKey))
+})
+
+it('교실만 바꾸면 합반인 반도 함께, 다른 수업이 쓰는 교실은 찾아 준다', () => {
+  const joint = { room_id: 5 }
+  const day: BoardRead = {
+    teachers: [],
+    rooms: [],
+    subjects: [],
+    groups: [],
+    days: [
+      {
+        date: MON,
+        day_off: false,
+        cells: [cell(1, 1, 10, 100, joint), cell(1, 2, 10, 100, joint), cell(1, 3, 20, 200)],
+      },
+    ],
+  }
+  const cells = withMates(day, [at(MON, 1)])
+  expect(cells.map((c) => c.group_id)).toEqual([1, 2])
+  expect(roomChanges(day, cells, 8)).toMatchObject([
+    { type: 'room', group_id: 1, room_id: 8 },
+    { type: 'room', group_id: 2, room_id: 8 },
+  ])
+  expect(roomChanges(day, cells, 5)).toEqual([])
+  expect(busyAt(day, cells).map((c) => c.room_id)).toEqual([3])
 })

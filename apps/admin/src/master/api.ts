@@ -54,16 +54,23 @@ export function useList<K extends ResourceName>(resource: K) {
   })
 }
 
-export type SaveInput = { key?: string | number; body: Record<string, unknown> }
+export type SaveInput = {
+  key?: string | number
+  body: Record<string, unknown>
+  /** 먼저 저장할 것. 실패하면 본문도 저장하지 않는다 */
+  before?: () => Promise<void>
+}
 
 /** key가 있으면 수정(PATCH), 없으면 추가(POST) */
 export function useSave(resource: ResourceName) {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: ({ key, body }: SaveInput) =>
-      key === undefined
+    mutationFn: async ({ key, body, before }: SaveInput) => {
+      await before?.()
+      return key === undefined
         ? request('POST', `/admin/${resource}`, body)
-        : request('PATCH', `/admin/${resource}/${key}`, body),
+        : request('PATCH', `/admin/${resource}/${key}`, body)
+    },
     // 실패(409)해도 다른 사람이 고친 값을 다시 받아 온다
     onSettled: refresh,
   })

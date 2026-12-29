@@ -1,6 +1,6 @@
 import { http } from 'msw'
-import type { BaseSlotRead, PlanSaved, PlanWrite } from '../src/plan'
-import { mockBoard, route } from './admin-schedule'
+import type { BaseSlotRead, PlanSaved, PlanWrite, RoomsSaved, RoomsWrite } from '../src/plan'
+import { mockBoard, mockDb, route } from './admin-schedule'
 import { addDays, MockError } from './admin-schedule-db'
 import sample from './data/sample-timetable.json'
 
@@ -35,7 +35,14 @@ const load = () =>
 export const planHandlers = [
   http.get(
     '/api/base-slots',
-    route(({ q }) => load().filter((s) => String(s.term_id) === q.get('term_id'))),
+    route(({ q }) => {
+      const is = (key: string, values: number[]) =>
+        !q.get(key) || values.includes(Number(q.get(key)))
+      return load().filter(
+        (s) =>
+          is('term_id', [s.term_id]) && is('weekday', [s.weekday]) && is('group_id', s.group_ids),
+      )
+    }),
   ),
   http.post(
     '/api/base-slots/plan',
@@ -64,6 +71,62 @@ export const planHandlers = [
       }))
       slots = [...load().filter((s) => !old.includes(s)), ...ended, ...created]
       return { batch_id: ++seq, created: created.length, replaced: old.length }
+    }, 201),
+  ),
+  // 교실만 매주 바꾸기 (백엔드 app/services/base_rooms.py). 겹침 검사는 바꾸는 주만 한다
+  http.post(
+    '/api/base-slots/rooms',
+    route(async ({ body }): Promise<RoomsSaved> => {
+      const { effective_from: from, slots: wanted } = (await body()) as RoomsWrite
+      const db = mockDb()
+      const before = load()
+      const batch = ++seq + 10_000
+      const picked = wanted.map((w) => {
+        const old = before.find((s) => s.id === w.id && s.version === w.version)
+        if (!old)
+          throw new MockError(409, '그사이 기본 시간표가 바뀌었습니다. 다시 확인하고 저장하세요')
+        return { old, room_id: w.room_id }
+      })
+      const saved = db.rooms
+      db.rooms = [
+        ...saved,
+        ...picked.flatMap(({ old, room_id }) =>
+          old.group_ids.map((group) => ({
+            batch,
+            from,
+            weekday: old.weekday,
+            period: old.period_number,
+            group,
+            // 샘플은 학급 번호가 곧 홈교실 번호다
+            room_id: room_id ?? group,
+          })),
+        ),
+      ]
+      const clash = db.warnings(from, addDays(from, 6)).find((i) => i.code === 'room_double')
+      if (clash) {
+        db.rooms = saved
+        throw new MockError(409, `시간표가 충돌합니다. ${clash.message}`)
+      }
+      slots = before.flatMap((s) => {
+        const hit = picked.find((p) => p.old === s)
+        if (!hit) return [s]
+        if (s.effective_from >= from)
+          return [{ ...s, room_id: hit.room_id, version: s.version + 1 }]
+        return [
+          { ...s, effective_to: addDays(from, -1), version: s.version + 1 },
+          { ...s, id: ++seq, version: 1, room_id: hit.room_id, effective_from: from },
+        ]
+      })
+      db.onRevert.set(batch, () => (slots = before))
+      db.batches.push({
+        id: batch,
+        user_name: '박서연',
+        source: 'web',
+        row_counts: { '교실 변경': picked.length },
+        committed_at: new Date().toISOString(),
+        reverted_at: null,
+      })
+      return { batch_id: batch, changed: picked.length }
     }, 201),
   ),
 ]
