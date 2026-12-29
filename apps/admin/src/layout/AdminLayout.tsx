@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import type { CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Navigate, Outlet, useLocation } from 'react-router'
+import { Link, Navigate, Outlet, useLocation } from 'react-router'
 import type { IssueRead } from '@timecode/api'
-import { LogoMark, cn } from '@timecode/ui'
+import { LogoMark } from '@timecode/ui'
 import { isAdmin, isSuperAdmin, roleLabel, useLogout, useMe } from '../auth'
 import type { Term } from '../master/api'
 import { currentTerm } from '../master/validate'
@@ -10,15 +10,15 @@ import { Snackbar } from '../schedule/Snackbar'
 import { sessionFetch } from '../session'
 import { oncePerBlock } from '../timetable/week'
 import { FontSizeControl } from './FontSizeControl'
+import { MenuDrawer } from './MenuDrawer'
 import { useFontSize } from './useFontSize'
 import { Sidebar } from './Sidebar'
 
-/** 로그인한 관리자만 들어오는 틀: 왼쪽 사이드바(220px) + 본문 */
+/** 로그인한 관리자만 들어오는 틀: 상단 바(햄버거 → 서랍 메뉴) + 본문 */
 export function AdminLayout() {
   const me = useMe()
   const location = useLocation()
   const logout = useLogout()
-  const [menuOpen, setMenuOpen] = useState(false)
   const fontSize = useFontSize()
 
   const ready = !!me.data && isAdmin(me.data)
@@ -43,54 +43,43 @@ export function AdminLayout() {
 
   const user = me.data!
   const semester = currentTerm(term.data ?? [])
-  const sidebar = (
-    <Sidebar
-      user={{ name: user.name, roleLabel: roleLabel(user), isSuperAdmin: isSuperAdmin(user) }}
-      semester={semester && `${semester.code}학기`}
-      warnings={warnings.data && oncePerBlock(warnings.data).length}
-      onLogout={() => logout.mutate()}
-      onNavigate={() => setMenuOpen(false)}
-      footer={<FontSizeControl {...fontSize} />}
-    />
-  )
+  const warningCount = warnings.data && oncePerBlock(warnings.data).length
 
   return (
-    <div className="min-h-dvh bg-canvas md:flex">
-      {/* 데스크톱 사이드바 */}
-      <aside className="sticky top-0 hidden h-dvh w-[220px] shrink-0 border-r border-line md:block print:hidden">
-        {sidebar}
-      </aside>
-
-      {/* 모바일 상단 바 + 서랍 메뉴 */}
-      <div className="sticky top-0 z-20 flex h-12 items-center justify-between border-b border-line bg-canvas px-4 md:hidden print:hidden">
+    <div className="min-h-dvh bg-canvas">
+      <header className="sticky top-0 z-40 flex h-12 items-center gap-2 border-b border-line bg-canvas px-2 md:px-8 print:hidden">
+        <MenuDrawer>
+          <Sidebar
+            user={{
+              name: user.name,
+              roleLabel: roleLabel(user),
+              isSuperAdmin: isSuperAdmin(user),
+            }}
+            semester={semester && `${semester.code}학기`}
+            warnings={warningCount}
+            onLogout={() => logout.mutate()}
+            footer={<FontSizeControl {...fontSize} />}
+          />
+        </MenuDrawer>
         <LogoMark suffix="admin" />
-        <button
-          type="button"
-          aria-label="메뉴 열기"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((v) => !v)}
-          className="rounded-md px-2 py-1 text-sm text-fg-secondary hover:bg-subtle"
-        >
-          메뉴
-        </button>
-      </div>
-      <div
-        className={cn('fixed inset-0 z-30 bg-fg/20 md:hidden', !menuOpen && 'hidden')}
-        onClick={() => setMenuOpen(false)}
-      />
-      <aside
-        inert={!menuOpen}
-        className={cn(
-          'fixed inset-y-0 left-0 z-40 w-[260px] border-r border-line bg-canvas transition-transform md:hidden',
-          menuOpen ? 'translate-x-0' : '-translate-x-full',
+        {/* 메뉴를 열지 않아도 확인할 경고가 있는지 보이게 */}
+        {!!warningCount && (
+          <Link
+            to="/history"
+            className="ml-auto rounded-md px-2 py-1 text-[13px] text-changed-fg hover:bg-subtle"
+          >
+            경고 <span className="font-mono">{warningCount}</span>
+          </Link>
         )}
-      >
-        {sidebar}
-      </aside>
+      </header>
 
-      <main className="min-w-0 flex-1 px-4 pt-6 pb-10 md:px-10 md:pt-7 print:p-0">
-        {/* 글자 크기: px 로 적은 크기까지 같이 커지도록 zoom 을 쓴다 */}
-        <div style={{ zoom: fontSize.zoom }} className="print:[zoom:1]!">
+      <main className="px-4 pt-6 pb-10 md:px-10 md:pt-7 print:p-0">
+        {/* 글자 크기: px 로 적은 크기까지 같이 커지도록 zoom 을 쓴다.
+            --topbar 는 본문에서 위에 붙는 줄이 상단 바 바로 아래에 오게 하는 값 */}
+        <div
+          style={{ zoom: fontSize.zoom, '--topbar': `${48 / fontSize.zoom}px` } as CSSProperties}
+          className="print:[zoom:1]!"
+        >
           <Outlet />
         </div>
       </main>
