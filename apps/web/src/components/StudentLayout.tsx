@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { cn } from '@timecode/ui'
-import { Outlet, useLocation } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 import { useUnreadChanges, type UnreadChanges } from '../use-unread-changes'
 import { ClassSettings } from './ClassSettings'
 import { MaintenanceBanner } from './MaintenanceBanner'
@@ -27,6 +27,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/compare': '시간표 비교',
   '/ask': '시간표 물어보기',
   '/free': '빈 시간 찾기',
+  '/feedback': '피드백 보내기',
   '/teacher/me': '내 수업 시간표',
   '/teacher/login': '교사 로그인',
 }
@@ -93,6 +94,15 @@ export function StudentLayout() {
       >
         {isWeekly && <WeeklyTabs />}
         <Outlet context={context} />
+        {pathname !== '/feedback' && (
+          <Link
+            to="/feedback"
+            state={{ from: pathname }}
+            className="mt-6 flex min-h-11 items-center self-center text-[13px] text-fg-muted hover:text-fg-secondary hover:underline"
+          >
+            잘못된 곳이나 바라는 점이 있나요? 피드백 보내기
+          </Link>
+        )}
       </main>
 
       <BottomNavigation hasUnread={hasUnread} onOpenSettings={openClassSettings} />

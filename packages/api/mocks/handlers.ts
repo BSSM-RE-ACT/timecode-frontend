@@ -6,6 +6,7 @@ import { adminScheduleHandlers } from './admin-schedule'
 import { askHandlers } from './ask'
 import { authHandlers } from './auth'
 import { assistantHandlers } from './assistant'
+import { feedbackHandlers } from './feedback'
 import { hoursHandlers } from './hours'
 import { masterHandlers } from './master'
 import { timetableHandlers } from './timetable'
@@ -95,6 +96,9 @@ export const handlers = [
 
   // 말로 시간표 물어보기 (mocks/ask.ts)
   ...askHandlers,
+
+  // 피드백 (mocks/feedback.ts)
+  ...feedbackHandlers,
 
   // 운영 탭 (mocks/ops.ts)
   ...opsHandlers,
