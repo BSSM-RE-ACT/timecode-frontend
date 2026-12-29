@@ -50,7 +50,7 @@ export const optionCrossesLunch = (o: Option, sources: CellRef[]) => {
 }
 
 /** 같은 과목이 그날 떨어진 시간에 다시 나오는 횟수. 이어진 수업은 한 번으로 센다 */
-function repeats(board: BoardRead, date: string, group_id: number) {
+export function repeats(board: BoardRead, date: string, group_id: number) {
   let count = 0
   let before: number | null = null
   const seen = new Set<number>()

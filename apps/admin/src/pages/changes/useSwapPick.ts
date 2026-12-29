@@ -7,7 +7,7 @@ import { boardQuery, usePeriods } from '../../schedule/queries'
 import { showSnackbar } from '../../schedule/snackbarStore'
 import { useUndo } from '../../schedule/useUndo'
 import { candidatesQuery, errorText, useSwap, useValidation } from '../../timetable/api'
-import { findCell, indexBoard, refKey } from '../../timetable/board'
+import { findCell, indexBoard, refKey, type BoardIndex } from '../../timetable/board'
 import {
   applySwap,
   checkWeek,
@@ -48,8 +48,9 @@ export const pickOf = (board: BoardRead, cell: CellRef): Pick => ({
 
 const NONE: CellRef[] = []
 
-const STALE = '그 사이 시간표가 바뀌어 새로 불러왔어요. 다시 골라 주세요.'
-const isStale = (e: Error) => e instanceof ApiError && e.status === 409 && !e.conflicts.length
+export const STALE = '그 사이 시간표가 바뀌어 새로 불러왔어요. 다시 골라 주세요.'
+export const isStale = (e: Error) =>
+  e instanceof ApiError && e.status === 409 && !e.conflicts.length
 
 /** 고른 수업의 주와 다음 주. 아직 안 지난 앞 주가 있으면 그 주도 */
 export function weeksOf(day: string, ahead: number, now: string): string[] {
@@ -59,14 +60,44 @@ export function weeksOf(day: string, ahead: number, now: string): string[] {
   return before >= mondayOf(now) ? [before, ...after] : after
 }
 
-const mergeBoards = (results: UseQueryResult<BoardRead>[]) => ({
+export const mergeBoards = (results: UseQueryResult<BoardRead>[]) => ({
   boards: results.map((r) => r.data),
   failed: results.some((r) => r.isError),
 })
-const mergeAnswers = (results: UseQueryResult<SwapCandidates>[]) => ({
+export const mergeAnswers = (results: UseQueryResult<SwapCandidates>[]) => ({
   data: results.map((r) => r.data),
   pending: results.some((r) => r.isPending),
 })
+
+/** 한 수업의 칸별 결과. 서버의 답(answers)이 온 주만 들어 있다 */
+export function weekChecks(
+  board: BoardRead,
+  index: BoardIndex,
+  source: CellRef,
+  weeks: string[],
+  answers: (SwapCandidates | undefined)[],
+): Map<string, SwapCheck> {
+  const local = [...checkWeek(board, index, source)]
+  return new Map(
+    weeks.flatMap((week, w) => {
+      const server = answers[w]
+      if (!server) return []
+      const inWeek = local.filter(([key]) => {
+        const date = key.slice(0, 10)
+        return date >= week && date < addDays(week, 7)
+      })
+      return [...mergeChecks(new Map(inWeek), server)]
+    }),
+  )
+}
+
+type Period = { number: number; start_time: string }
+/** 이미 시작한 교시인지. periods 는 오늘의 교시표 */
+export function pastCheck(periods: Period[] | undefined): (at: CellRef) => boolean {
+  const [day, time] = [today(), timeNow()]
+  const started = new Set(periods?.filter((p) => p.start_time <= time).map((p) => p.number))
+  return (at) => at.date < day || (at.date === day && started.has(at.period_number))
+}
 
 /** 고른 수업과 바꿀 수 있는 칸을 여러 주에서 모두 찾고, 바꿀 칸까지 고르면 저장한다 */
 export function useSwapPick(
@@ -116,20 +147,9 @@ export function useSwapPick(
         PERIODS.map((n) => ({ date: d.date, period_number: n, group_id: ref.group_id })),
       )
       .filter((c) => !mine.has(refKey(c)))
-    const merged = sources.map((s, i) => {
-      const local = [...checkWeek(all, index, s)]
-      return new Map<string, SwapCheck>(
-        weeks.flatMap((week, w) => {
-          const server = answers[i * weeks.length + w]
-          if (!server) return []
-          const inWeek = local.filter(([key]) => {
-            const date = key.slice(0, 10)
-            return date >= week && date < addDays(week, 7)
-          })
-          return [...mergeChecks(new Map(inWeek), server)]
-        }),
-      )
-    })
+    const merged = sources.map((s, i) =>
+      weekChecks(all, index, s, weeks, answers.slice(i * weeks.length)),
+    )
     return findOptions({ board: all, ix: index, sources, cells, answers: merged, extra })
   }, [all, index, ref, movable, sources, days, weeks, answers, extra])
 
@@ -138,10 +158,7 @@ export function useSwapPick(
   const { data: periods } = usePeriods(today(), !!ref)
   /** 오늘 이미 시작한 교시는 권하지 않는다. 지난 수업을 고쳐 적는 중이면 그대로 권한다 */
   const passed = useMemo(() => {
-    const [day, time] = [today(), timeNow()]
-    const started = new Set(periods?.filter((p) => p.start_time <= time).map((p) => p.number))
-    const isPast = (at: CellRef) =>
-      at.date < day || (at.date === day && started.has(at.period_number))
+    const isPast = pastCheck(periods)
     return sources.some(isPast) ? () => false : isPast
   }, [periods, sources])
   const best = useMemo(
