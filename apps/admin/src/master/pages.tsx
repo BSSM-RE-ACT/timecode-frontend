@@ -206,16 +206,18 @@ const GROUP_TYPE: Record<Group['type'], string> = {
 
 export function GroupsPage() {
   const rooms = useList('rooms')
+  const teachers = useList('teachers')
   const roomName = new Map(rooms.data?.map((r) => [r.id, r.name]))
+  const teacherName = new Map(teachers.data?.map((t) => [t.id, t.name]))
   return (
     <ResourcePage
       resource="groups"
       title="학급"
       noun="학급"
-      description="학년·반과 홈교실"
-      related={[rooms]}
-      searchPlaceholder="학급 검색"
-      searchText={(g) => `${g.code} ${g.name}`}
+      description="학년·반과 담임, 홈교실"
+      related={[rooms, teachers]}
+      searchPlaceholder="학급·담임 검색"
+      searchText={(g) => `${g.code} ${g.name} ${teacherName.get(g.homeroom_teacher_id ?? 0) ?? ''}`}
       nameOf={(g) => g.name}
       columns={[
         { label: '코드', className: mono, render: (g) => g.code },
@@ -230,9 +232,10 @@ export function GroupsPage() {
           ),
         },
         { label: '학년', className: mono, render: (g) => g.grade },
+        { label: '담임', render: (g) => teacherName.get(g.homeroom_teacher_id ?? 0) ?? dash },
         { label: '홈교실', render: (g) => roomName.get(g.home_room_id ?? 0) ?? dash },
       ]}
-      fields={() => [
+      fields={(editing) => [
         {
           name: 'code',
           label: '학급 코드',
@@ -247,6 +250,21 @@ export function GroupsPage() {
           kind: 'select',
           options: ['1', '2', '3'].map((value) => ({ value, label: `${value}학년` })),
         },
+        // 분반·이동수업에는 담임이 없다
+        ...(editing && editing.type !== 'class'
+          ? []
+          : [
+              {
+                name: 'homeroom_teacher_id',
+                label: '담임',
+                kind: 'select' as const,
+                hint: '담임은 내 수업에서 이 반 시간표도 함께 봐요.',
+                options: [
+                  { value: '', label: '없음' },
+                  ...(teachers.data ?? []).map((t) => ({ value: String(t.id), label: t.name })),
+                ],
+              },
+            ]),
         {
           name: 'home_room_id',
           label: '홈교실',
@@ -263,6 +281,7 @@ export function GroupsPage() {
         name: g?.name ?? '',
         grade: String(g?.grade ?? 1),
         home_room_id: String(g?.home_room_id ?? ''),
+        homeroom_teacher_id: String(g?.homeroom_teacher_id ?? ''),
         type: g?.type ?? 'class',
       })}
       toBody={(v) => ({
@@ -270,10 +289,16 @@ export function GroupsPage() {
         name: v.name,
         grade: Number(v.grade),
         home_room_id: toId(v.home_room_id),
+        homeroom_teacher_id: toId(v.homeroom_teacher_id),
         type: v.type,
       })}
       validate={(v, others) =>
-        others.some((g) => g.code === v.code) ? '같은 학급 코드가 있어요.' : null
+        others.some((g) => g.code === v.code)
+          ? '같은 학급 코드가 있어요.'
+          : v.homeroom_teacher_id &&
+              others.some((g) => g.homeroom_teacher_id === Number(v.homeroom_teacher_id))
+            ? '이미 다른 학급의 담임이에요.'
+            : null
       }
     />
   )

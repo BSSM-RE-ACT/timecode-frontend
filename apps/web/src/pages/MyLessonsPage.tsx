@@ -6,10 +6,12 @@ import { WeekNavigation } from '../components/WeekNavigation'
 import { TimetableStatus, WeeklyQueryStatus } from '../components/WeeklyQueryStatus'
 import { CompareLink } from '../components/CompareLink'
 import { DayTabs } from '../components/DayTabs'
+import { HomeroomTimetable } from '../components/HomeroomTimetable'
 import { LessonDetail } from '../components/LessonDetail'
 import { MyDay } from '../components/MyDay'
 import { WeeklyGrid } from '../components/WeeklyGrid'
 import { fetchMyLessons } from '../lesson-days'
+import { cn } from '@timecode/ui'
 import {
   changedBlocks,
   findLunch,
@@ -39,7 +41,8 @@ export function MyLessonsPage() {
   const isThisWeek = week === currentWeek
   const [pickedDay, setPickedDay] = useState<string | null>(null)
   const [selected, setSelected] = useState<{ date: string; block: Block } | null>(null)
-  const days = lessons.data && !lessons.isError ? visibleDays(lessons.data) : []
+  const days = lessons.data && !lessons.isError ? visibleDays(lessons.data.days) : []
+  const homeroom = lessons.data?.homeroom
   const day =
     days.find(({ date }) => date === pickedDay) ??
     days.find(({ date }) => date === now.date) ??
@@ -101,33 +104,53 @@ export function MyLessonsPage() {
         />
       ) : (
         day && (
-          <>
-            <div className="mt-2 md:hidden">
-              <DayTabs
-                dates={days.map(({ date }) => date)}
-                selected={day.date}
-                today={now.date}
-                onSelect={setPickedDay}
-              />
-              <MyDay
-                day={day}
-                periods={dayPeriods}
-                now={now}
-                onSelect={(block) => setSelected({ date: day.date, block })}
-              />
+          <div
+            className={cn(
+              // 담임은 내 수업과 반 시간표를 나란히 본다
+              homeroom && 'flex flex-col gap-8 xl:grid xl:grid-cols-2 xl:gap-8 md:mt-5',
+            )}
+          >
+            <div className="min-w-0">
+              {homeroom && (
+                <h2 className="hidden text-lg leading-[1.4] font-bold md:block">내 수업</h2>
+              )}
+              <div className="mt-2 md:hidden">
+                <DayTabs
+                  dates={days.map(({ date }) => date)}
+                  selected={day.date}
+                  today={now.date}
+                  onSelect={setPickedDay}
+                />
+                <MyDay
+                  day={day}
+                  periods={dayPeriods}
+                  now={now}
+                  onSelect={(block) => setSelected({ date: day.date, block })}
+                />
+              </div>
+              <div className="hidden md:block">
+                <WeeklyGrid
+                  caption="내 수업 주간 시간표"
+                  target="teachers"
+                  days={days}
+                  periods={weekPeriods}
+                  lunch={lunch}
+                  now={now}
+                  onSelect={(date, block) => setSelected({ date, block })}
+                />
+              </div>
             </div>
-            <div className="hidden md:block">
-              <WeeklyGrid
-                caption="내 수업 주간 시간표"
-                target="teachers"
-                days={days}
-                periods={weekPeriods}
-                lunch={lunch}
+            {homeroom && (
+              <HomeroomTimetable
+                homeroom={homeroom}
+                week={week}
+                date={day.date}
+                dayPeriods={dayPeriods}
+                weekPeriods={weekPeriods}
                 now={now}
-                onSelect={(date, block) => setSelected({ date, block })}
               />
-            </div>
-          </>
+            )}
+          </div>
         )
       )}
       {selected && (

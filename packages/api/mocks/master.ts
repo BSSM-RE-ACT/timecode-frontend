@@ -24,7 +24,7 @@ const db: Record<string, Row[]> = {
   terms: v1([sample.term]),
   subjects: v1(sample.subjects),
   rooms: v1(sample.rooms),
-  groups: v1(sample.groups.map((g) => ({ ...g, home_room_id: g.id }))),
+  groups: v1(sample.groups.map((g) => ({ ...g, home_room_id: g.id, homeroom_teacher_id: g.id }))),
   roster: v1([
     ...TEACHERS.map((name, i) => ({
       id: i + 1,

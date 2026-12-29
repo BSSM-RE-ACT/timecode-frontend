@@ -15,29 +15,34 @@ import { StateMessage } from './StateMessage'
 
 type Props = {
   day: GridDay
+  /** groups면 담임 반의 하루 */
+  target?: 'teachers' | 'groups'
   periods: Period[]
   now: Now
   onSelect: (block: Block) => void
 }
 
 /** 모바일: 하루 수업과 공강 (Figma WEB/M 교사 내 수업) */
-export function MyDay({ day, periods, now, onSelect }: Props) {
+export function MyDay({ day, target = 'teachers', periods, now, onSelect }: Props) {
   if (day.lessons.length === 0)
     return (
       <StateMessage mark className="mt-4" title="수업이 없는 날이에요" description={day.holiday} />
     )
 
+  const isGroup = target === 'groups'
   const slots = daySlots(day.lessons)
   const busy = slots.filter((slot) => slot.lessons.length > 0 && !isCancelled(slot)).length
   const nowPeriod = day.date === now.date ? currentPeriod(periods, now.time)?.number : undefined
 
   return (
     <>
-      <h2 className="py-3 text-lg leading-[1.4] font-bold">
-        <span className="sr-only">{shortDateLabel(day.date)} </span>
-        수업 {busy} · 공강 {slots.length - busy}
-      </h2>
-      <ul className="border-t border-line">
+      {!isGroup && (
+        <h2 className="py-3 text-lg leading-[1.4] font-bold">
+          <span className="sr-only">{shortDateLabel(day.date)} </span>
+          수업 {busy} · 공강 {slots.length - busy}
+        </h2>
+      )}
+      <ul className={cn('border-t border-line', isGroup && 'mt-3')}>
         {slots.map((slot) => {
           const isNow = nowPeriod !== undefined && slot.start <= nowPeriod && nowPeriod <= slot.end
           const start = periods.find(({ number }) => number === slot.start)?.start
@@ -59,7 +64,7 @@ export function MyDay({ day, periods, now, onSelect }: Props) {
                 )}
               </span>
               {slot.lessons.length === 0 ? (
-                <span className="text-sm text-fg-muted">공강</span>
+                <span className="text-sm text-fg-muted">{isGroup ? '수업 없음' : '공강'}</span>
               ) : (
                 <span
                   className={cn(
@@ -68,12 +73,19 @@ export function MyDay({ day, periods, now, onSelect }: Props) {
                   )}
                 >
                   <span className="block text-sm leading-[1.5] font-medium">
-                    {[joinNames(slot, 'group'), joinNames(slot, 'subject') || '과목 미등록'].join(
-                      ' ',
-                    )}
+                    {[
+                      !isGroup && joinNames(slot, 'group'),
+                      joinNames(slot, 'subject') || '과목 미등록',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                   </span>
                   <span className="block text-xs leading-[1.4]">
-                    {[joinNames(slot, 'room'), cancelled ? '휴강' : changed && '변경']
+                    {[
+                      isGroup && !cancelled && joinNames(slot, 'teacher'),
+                      joinNames(slot, 'room'),
+                      cancelled ? '휴강' : changed && '변경',
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
