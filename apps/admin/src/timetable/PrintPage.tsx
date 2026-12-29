@@ -16,6 +16,7 @@ import {
   sheetCells,
   sheetPeriods,
   sheetTitle,
+  shortName,
   type SheetCell,
   type SheetTarget,
 } from './sheet'
@@ -220,7 +221,7 @@ function Sheet({ name, board, index, target, week }: SheetProps) {
                   <td
                     key={d.date}
                     className={cn(
-                      'relative overflow-hidden border border-line-strong px-2 text-center',
+                      'relative overflow-hidden border border-line-strong px-1 text-center align-middle',
                       changed && `bg-changed-bg ${KEEP_COLOR}`,
                     )}
                   >
@@ -250,6 +251,8 @@ function SheetLesson({
   index,
 }: SheetCell & { kind: SheetTarget['kind']; index: BoardIndex }) {
   const { base } = cell
+  const subject = (id: number | null) => shortName(index.subjectName(id))
+  const teachers = (ids: number[]) => ids.map((id) => shortName(index.teacherName(id))).join(', ')
   // 교실만 바뀌었으면 원래 교실을, 아니면 원래 수업을 적는다
   const onlyRoom =
     base &&
@@ -259,33 +262,34 @@ function SheetLesson({
   const original = !base
     ? null
     : kind === 'teacher'
-      ? `${blockOf(cell.period_number) ? '' : `${index.groupCode(cell.group_id)} `}${index.subjectName(base.subject_id)}`
+      ? `${blockOf(cell.period_number) ? '' : `${index.groupCode(cell.group_id)} `}${subject(base.subject_id)}`
       : onlyRoom
         ? index.roomName(base.room_id)
-        : index.lessonText(base)
+        : [subject(base.subject_id), teachers(base.teacher_ids)].filter(Boolean).join(' ')
 
-  if (cell.status === 'event') return <p className="text-sm font-medium">{cell.memo ?? '행사'}</p>
+  if (cell.status === 'event') return <p className="text-xl font-bold">{cell.memo ?? '행사'}</p>
   if (lost || cell.status === 'cancelled')
     return (
       <>
-        <p className="text-sm font-medium">
+        <p className="text-xl leading-tight font-bold">
           {lost && cell.status !== 'cancelled' ? '수업 없음' : '휴강'}
         </p>
-        {original && <p className="text-[11px] text-fg-secondary line-through">{original}</p>}
+        {original && <p className="text-sm text-fg-secondary line-through">{original}</p>}
       </>
     )
   const who =
     kind === 'group'
-      ? cell.teacher_ids.map(index.teacherName).join(', ')
+      ? teachers(cell.teacher_ids)
       : !blockOf(cell.period_number) && index.groupCode(cell.group_id)
   return (
     <>
-      <p className="text-[15px] leading-tight font-bold">{index.subjectName(cell.subject_id)}</p>
-      <p className="text-xs text-fg-secondary">
-        {[who, index.roomName(cell.room_id)].filter(Boolean).join(' · ')}
+      <p className="text-[28px] leading-[1.15] font-bold">{subject(cell.subject_id)}</p>
+      <p className="flex flex-wrap items-baseline justify-center gap-x-1.5 leading-tight">
+        {who && <span className="text-lg font-medium">{who}</span>}
+        <span className="text-xs text-fg-secondary">{index.roomName(cell.room_id)}</span>
       </p>
       {kind === 'group' && cell.status === 'changed' && original && (
-        <p className="truncate text-[11px] text-fg-secondary">원래 {original}</p>
+        <p className="truncate text-xs text-fg-secondary">원래 {original}</p>
       )}
     </>
   )

@@ -7,6 +7,7 @@ import {
   printUrl,
   sheetCells,
   sheetPeriods,
+  shortName,
   sheetTitle,
 } from './sheet'
 
@@ -114,4 +115,14 @@ it('이미 고른 학급은 두 번 넣지 않고, 같은 번호의 교사는 �
 it('PDF 파일 이름에 학급과 주를 적는다', () => {
   expect(sheetTitle(['1학년 1반'], D)).toBe(`1학년 1반 시간표 ${D}`)
   expect(sheetTitle(['1학년 1반', '1학년 2반'], D)).toBe(`1학년 1반 외 1개 시간표 ${D}`)
+})
+
+it('과목·교사 이름은 앞 두 글자만 쓴다', () => {
+  expect(['컴퓨터구조', '국어', '홍길동', '물 리', ''].map(shortName)).toEqual([
+    '컴퓨',
+    '국어',
+    '홍길',
+    '물리',
+    '',
+  ])
 })

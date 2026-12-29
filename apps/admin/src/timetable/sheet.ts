@@ -75,6 +75,9 @@ export function pickClasses(classes: GroupRef[], value: string): SheetTarget[] {
     .map((g) => ({ kind: 'group', id: g.id }))
 }
 
+/** 인쇄 칸에 크게 적으려고 과목·교사 이름을 앞 두 글자로 줄인다 */
+export const shortName = (name: string) => [...name.replace(/\s/g, '')].slice(0, 2).join('')
+
 /** PDF로 저장할 때 파일 이름이 되는 문서 제목 */
 export const sheetTitle = (names: string[], week: string) =>
   `${names[0]}${names.length > 1 ? ` 외 ${names.length - 1}개` : ''} 시간표 ${week}`
