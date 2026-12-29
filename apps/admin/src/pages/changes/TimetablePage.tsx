@@ -21,6 +21,7 @@ import { hasLesson } from './changeForm'
 import { dateParam } from './dateParam'
 import { EditDialog } from './EditDialog'
 import { LOOK, type Look } from './look'
+import { MoveDayDialog } from './MoveDayDialog'
 import { optionCrossesLunch } from './options'
 import { Legend, PickBar, type Action } from './PickBar'
 import { PopupMenu, type MenuItem } from './PopupMenu'
@@ -28,7 +29,10 @@ import { RangeDialog } from './RangeDialog'
 import { SubstituteDialog } from './SubstituteDialog'
 import { pickOf, useSwapPick, type Pick } from './useSwapPick'
 
-type Open = { kind: 'substitute' | 'cancel' | 'edit'; cell: CellRef } | { kind: 'range' }
+type Open =
+  | { kind: 'substitute' | 'cancel' | 'edit'; cell: CellRef }
+  | { kind: 'range' }
+  | { kind: 'moveDay'; cell?: CellRef }
 
 /** 전체 시간표에서 수업을 누르고 바꿀 칸을 누른 뒤 저장한다. 나머지 일은 누른 칸 아래 단추로 한다 */
 export function TimetablePage() {
@@ -178,12 +182,18 @@ export function TimetablePage() {
         { label: '결보강', run: show('substitute') },
         { label: '휴강', run: show('cancel') },
         { label: '과목·교실 변경', more: true, run: show('edit') },
+        {
+          label: '여러 수업 옮기기',
+          more: true,
+          run: () => setOpen({ kind: 'moveDay', cell: ref }),
+        },
       )
     else if (cell?.status !== 'event') items.push({ label: '수업추가', run: show('edit') })
     return [...items, ...locking]
   }
 
   const others: MenuItem[] = [
+    { label: '여러 수업 다른 날로', run: () => setOpen({ kind: 'moveDay', cell: pick?.cell }) },
     { label: '교사별 결보강', run: () => navigate('/changes/teacher') },
     { label: '여러 반 행사·휴강', run: () => setOpen({ kind: 'range' }) },
     { label: '방과후 변경', run: () => navigate('/changes/afterschool') },
@@ -536,6 +546,8 @@ function OpenDialog({
   // 저장하면 시간표를 새로 읽는데, 그 사이 창이 다른 내용으로 바뀌지 않게 연 때의 것을 쓴다
   const [opened] = useState(board)
   if (open.kind === 'range') return <RangeDialog board={opened} date={date} onClose={onClose} />
+  if (open.kind === 'moveDay')
+    return <MoveDayDialog board={opened} cell={open.cell} date={date} onClose={onClose} />
   const Dialog = DIALOGS[open.kind]
   return <Dialog board={opened} cell={open.cell} onClose={onClose} />
 }
