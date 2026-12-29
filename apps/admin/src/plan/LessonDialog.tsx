@@ -1,7 +1,16 @@
 import { useState } from 'react'
 import { cn } from '@timecode/ui'
 import { FormDialog, inputClass } from '../master/ui'
-import { MAX_BLOCK, nextId, parseBlocks, saveLesson, type Plan, type PlanLesson } from './model'
+import {
+  editLesson,
+  MAX_BLOCK,
+  nextId,
+  parseBlocks,
+  saveLesson,
+  twinsOf,
+  type Plan,
+  type PlanLesson,
+} from './model'
 import type { PlanData } from './usePlanData'
 
 type Props = {
@@ -24,6 +33,7 @@ export function LessonDialog({ plan, data, lesson, groupId, onSave, onClose }: P
   const [text, setText] = useState(lesson?.blocks.join('+') ?? '1+1+1')
   const [error, setError] = useState('')
   const blocks = parseBlocks(text)
+  const twins = lesson ? [...twinsOf(plan, lesson, groupIds).keys()].sort((a, b) => a - b) : []
 
   const toggle = (id: number) =>
     setGroupIds(groupIds.includes(id) ? groupIds.filter((g) => g !== id) : [...groupIds, id])
@@ -33,15 +43,12 @@ export function LessonDialog({ plan, data, lesson, groupId, onSave, onClose }: P
     if (!subjectId) return setError('과목을 골라 주세요.')
     if (!blocks) return setError(`묶음은 1~${MAX_BLOCK} 숫자를 +로 이어 적어 주세요. 예: 3+1`)
     const sorted = [...groupIds].sort((a, b) => a - b)
-    const targets = together ? [sorted] : sorted.map((g) => [g])
     const common = { subjectId, teacherIds: [...teacherIds].sort((a, b) => a - b), roomId, blocks }
-    // 고치는 수업은 첫 학급이 물려받고, 학급을 더 골랐으면 같은 수업을 새로 만든다
-    const next = targets.reduce(
-      (p, ids, i) =>
-        saveLesson(p, { ...common, id: i === 0 && lesson ? lesson.id : nextId(p), groupIds: ids }),
-      plan,
+    if (lesson) return onSave(editLesson(plan, lesson, common, sorted, together))
+    const targets = together ? [sorted] : sorted.map((g) => [g])
+    onSave(
+      targets.reduce((p, ids) => saveLesson(p, { ...common, id: nextId(p), groupIds: ids }), plan),
     )
-    onSave(next)
   }
 
   const field = 'flex flex-col gap-1.5 text-[13px] text-fg-secondary'
@@ -55,7 +62,10 @@ export function LessonDialog({ plan, data, lesson, groupId, onSave, onClose }: P
       onClose={onClose}
     >
       <fieldset className={field}>
-        <legend className="mb-1.5">학급 (여러 반을 고르면 반마다 하나씩 만들어요)</legend>
+        <legend className="mb-1.5">
+          학급{' '}
+          {lesson ? '(여러 반을 고르면 함께 고쳐요)' : '(여러 반을 고르면 반마다 하나씩 만들어요)'}
+        </legend>
         <div className="flex flex-wrap gap-1.5">
           {data.groups.map((g) => {
             const on = groupIds.includes(g.id)
@@ -86,6 +96,12 @@ export function LessonDialog({ plan, data, lesson, groupId, onSave, onClose }: P
             />
             같은 시간에 함께 듣는 합반이에요
           </label>
+        )}
+        {lesson && twins.length > 0 && (
+          <p className="mt-1 text-xs">
+            {twins.map(data.group).join(', ')}의 원래 {data.subject(lesson.subjectId)} 수업은 이
+            수업으로 바뀌어요.
+          </p>
         )}
       </fieldset>
       <label className={field}>
