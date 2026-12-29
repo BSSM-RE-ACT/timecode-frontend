@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BaseSlotRead } from '@timecode/api'
 import {
+  editLesson,
   emptyPlan,
   Grid,
   parseBlocks,
@@ -169,5 +170,53 @@ describe('고치기', () => {
     const closed = Array.from({ length: 30 }, (_, i) => i)
     const p = plan([lesson(1, { blocks: [2, 2] })], { closed, teacherOff: { 1: [29, 30, 31] } })
     expect(shortages(p, HOME)).toEqual([{ resource: 't1', hours: 4, room: 3 }])
+  })
+})
+
+describe('여러 반의 수업을 함께 고치기', () => {
+  const values = { subjectId: 5, teacherIds: [9], roomId: null, blocks: [1] }
+  const of = (id: number, groupIds: number[], over: Partial<PlanLesson> = {}) =>
+    lesson(id, { ...values, groupIds, ...over })
+  const four = [1, 2, 3, 4].map((g) => of(g, [g]))
+  const perGroup = (p: Plan) =>
+    [1, 2, 3, 4].map(
+      (g) => p.lessons.filter((l) => l.subjectId === 5 && l.groupIds.includes(g)).length,
+    )
+
+  it('합반으로 묶으면 다른 반의 원래 수업이 남지 않는다', () => {
+    const start = plan([...four, lesson(8, { groupIds: [2] })], { placed: { '1-0': 3, '2-0': 4 } })
+    const next = editLesson(start, four[0]!, values, [1, 2, 3, 4], true)
+    expect(perGroup(next)).toEqual([1, 1, 1, 1])
+    expect(next.lessons.map((l) => l.id)).toEqual([1, 8])
+    expect(next.placed).toEqual({ '1-0': 3 })
+  })
+
+  it('반마다 다른 선생님이 가르쳐도 같은 과목이 하나뿐이면 함께 묶는다', () => {
+    const start = plan(four.map((l) => ({ ...l, teacherIds: [l.id] })))
+    const next = editLesson(start, start.lessons[0]!, values, [1, 2, 3, 4], true)
+    expect(perGroup(next)).toEqual([1, 1, 1, 1])
+  })
+
+  it('합반이 아니어도 반마다 원래 수업을 고치고 놓인 자리는 지킨다', () => {
+    const start = plan(four, { placed: { '2-0': 4, '3-0': 5 } })
+    const next = editLesson(start, four[2]!, { ...values, teacherIds: [7] }, [1, 2, 3], false)
+    expect(perGroup(next)).toEqual([1, 1, 1, 1])
+    expect(next.lessons.map((l) => l.teacherIds[0])).toEqual([7, 7, 7, 9])
+    expect(next.placed).toEqual(start.placed)
+  })
+
+  it('이미 다른 합반에 있던 학급은 그 합반에서 빠진다', () => {
+    const start = plan([of(1, [1]), of(2, [2, 3])])
+    const next = editLesson(start, start.lessons[0]!, values, [1, 2], true)
+    expect(next.lessons.map((l) => l.groupIds)).toEqual([[1, 2], [3]])
+  })
+
+  it('같은 과목을 여러 선생님이 나눠 맡은 반은 교사가 같은 수업만 바꾼다', () => {
+    const start = plan([of(1, [1]), of(2, [2]), of(3, [2], { teacherIds: [8] })])
+    const next = editLesson(start, start.lessons[0]!, values, [1, 2], true)
+    expect(next.lessons.map((l) => [l.id, l.groupIds])).toEqual([
+      [1, [1, 2]],
+      [3, [2]],
+    ])
   })
 })

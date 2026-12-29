@@ -344,6 +344,69 @@ export function saveLesson(plan: Plan, lesson: PlanLesson): Plan {
   return { ...dropCards(plan, lesson.id), lessons }
 }
 
+/**
+ * lesson 에 새로 더하는 학급마다, 거기 이미 있는 같은 수업 (학급 → 수업).
+ * 과목과 교사가 같은 것을 먼저 찾고, 없으면 그 학급에 하나뿐인 같은 과목 수업으로 본다.
+ */
+export function twinsOf(
+  plan: Plan,
+  lesson: PlanLesson,
+  groupIds: number[],
+): Map<number, PlanLesson> {
+  const twins = new Map<number, PlanLesson>()
+  for (const g of groupIds) {
+    if (lesson.groupIds.includes(g)) continue
+    const same = plan.lessons.filter(
+      (l) => l.id !== lesson.id && l.groupIds.includes(g) && l.subjectId === lesson.subjectId,
+    )
+    const taught = same.filter((l) => ids(l.teacherIds).join() === ids(lesson.teacherIds).join())
+    const twin =
+      taught.find((l) => l.roomId === lesson.roomId) ??
+      taught[0] ??
+      (same.length === 1 ? same[0] : undefined)
+    if (twin) twins.set(g, twin)
+  }
+  return twins
+}
+
+/**
+ * 창에서 고친 수업을 고른 학급에 모두 적용한다. 더한 학급에 같은 수업이 있으면 그것을 바꾸고,
+ * 없으면 새로 만든다. 그대로 두고 더하기만 하면 그 학급만 같은 수업이 둘이 된다.
+ */
+export function editLesson(
+  plan: Plan,
+  lesson: PlanLesson,
+  values: Omit<PlanLesson, 'id' | 'groupIds'>,
+  groupIds: number[],
+  /** 같은 시간에 함께 듣는 합반인지 */
+  together: boolean,
+): Plan {
+  const sorted = ids(groupIds)
+  const twins = twinsOf(plan, lesson, sorted)
+  // 고치던 수업은 원래 학급이 물려받아 놓인 자리를 지킨다
+  const heir = sorted.find((g) => lesson.groupIds.includes(g)) ?? sorted[0]!
+  const reused = new Map<number, number>()
+  let next = plan
+  for (const [g, twin] of twins) {
+    if (!together && g !== heir && twin.groupIds.length === 1) reused.set(g, twin.id)
+    else next = leaveLesson(next, twin.id, g)
+  }
+  if (together) return saveLesson(next, { ...values, id: lesson.id, groupIds: sorted })
+  for (const g of sorted) {
+    const id = g === heir ? lesson.id : (reused.get(g) ?? nextId(next))
+    next = saveLesson(next, { ...values, id, groupIds: [g] })
+  }
+  return next
+}
+
+/** 수업에서 한 학급을 뺀다. 남는 학급이 없으면 수업도 지운다 */
+function leaveLesson(plan: Plan, id: number, groupId: number): Plan {
+  const lesson = plan.lessons.find((l) => l.id === id)
+  if (!lesson) return plan
+  const groupIds = lesson.groupIds.filter((g) => g !== groupId)
+  return groupIds.length ? saveLesson(plan, { ...lesson, groupIds }) : removeLesson(plan, id)
+}
+
 export const removeLesson = (plan: Plan, id: number): Plan => ({
   ...dropCards(plan, id),
   lessons: plan.lessons.filter((l) => l.id !== id),
