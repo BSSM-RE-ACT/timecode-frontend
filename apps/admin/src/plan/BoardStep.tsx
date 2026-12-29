@@ -113,7 +113,7 @@ export function BoardStep({ plan, store, data, term }: Props) {
   if (!plan.lessons.length)
     return (
       <p className="py-16 text-center text-sm text-fg-muted">
-        먼저 ‘수업 목록’에 수업을 넣어 주세요.
+        먼저 ‘표에 입력’이나 ‘수업 목록’에서 수업을 넣어 주세요.
       </p>
     )
 

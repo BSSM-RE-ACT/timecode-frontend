@@ -30,6 +30,9 @@ export type PlanLesson = {
   blocks: number[]
 }
 
+/** 표의 칸 하나에 적은 수업. roomId 가 null 이면 홈교실 */
+export type CellEntry = Pick<PlanLesson, 'subjectId' | 'teacherIds' | 'roomId'>
+
 export type Plan = {
   termId: number
   lessons: PlanLesson[]
@@ -41,6 +44,8 @@ export type Plan = {
   placed: Record<string, number>
   /** 자동 배치가 옮기지 않는 카드 */
   fixed: string[]
+  /** '학급:시간' → 표에 적었지만 못 넣은 칸. 누구인지 모르면 적은 글자 그대로, 겹친 것이면 수업 */
+  typed?: Record<string, string | CellEntry>
 }
 
 export type HomeRooms = ReadonlyMap<number, number | null>
@@ -168,6 +173,22 @@ export function toPlanSlots(plan: Plan): PlanSlot[] {
   })
 }
 
+/** 수업이 차지하는 것: g학급, t교사, r교실 */
+export function resourcesOf(
+  lesson: Pick<PlanLesson, 'groupIds' | 'teacherIds' | 'roomId'>,
+  homeRooms: HomeRooms,
+): string[] {
+  const rooms =
+    lesson.roomId !== null
+      ? [lesson.roomId]
+      : lesson.groupIds.flatMap((g) => homeRooms.get(g) ?? [])
+  return [
+    ...lesson.groupIds.map((g) => `g${g}`),
+    ...lesson.teacherIds.map((t) => `t${t}`),
+    ...new Set(rooms.map((r) => `r${r}`)),
+  ]
+}
+
 // ---------- 배치판 ----------
 export type Move = { card: number; to: number }
 export type Blocked =
@@ -202,17 +223,7 @@ export class Grid {
     const fixed = new Set(plan.fixed)
     this.fixed = this.cards.map((c) => fixed.has(c.id))
     this.at = this.cards.map(() => -1)
-    this.resources = this.cards.map(({ lesson }) => {
-      const rooms =
-        lesson.roomId !== null
-          ? [lesson.roomId]
-          : lesson.groupIds.flatMap((g) => homeRooms.get(g) ?? [])
-      return [
-        ...lesson.groupIds.map((g) => `g${g}`),
-        ...lesson.teacherIds.map((t) => `t${t}`),
-        ...new Set(rooms.map((r) => `r${r}`)),
-      ]
-    })
+    this.resources = this.cards.map(({ lesson }) => resourcesOf(lesson, homeRooms))
     this.cardRows = this.resources.map((keys) =>
       keys.map((key) => {
         let row = this.rows.get(key)
