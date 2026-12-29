@@ -3,6 +3,7 @@ import { DraftPage } from './assistant/DraftPage'
 import { NoticePage } from './assistant/NoticePage'
 import { SheetPage } from './assistant/SheetPage'
 import { isSuperAdmin, useMe } from './auth'
+import { FeedbackPage } from './feedback/FeedbackPage'
 import { AdminLayout } from './layout/AdminLayout'
 import { AuditPage } from './ops/AuditPage'
 import { BackupsPage } from './ops/BackupsPage'
@@ -85,6 +86,7 @@ export function App() {
         <Route path="history" element={<HistoryPage />} />
 
         {/* 관리 */}
+        <Route path="feedback" element={<FeedbackPage />} />
         <Route
           path="ops"
           element={

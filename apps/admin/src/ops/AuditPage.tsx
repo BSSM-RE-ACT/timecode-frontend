@@ -27,6 +27,7 @@ const ENTITIES: Record<string, string> = {
   api_tokens: 'API 토큰',
   system_settings: '점검 모드',
   backup_runs: '백업',
+  feedbacks: '피드백',
 }
 const ACTIONS: Record<string, string> = {
   create: '등록',

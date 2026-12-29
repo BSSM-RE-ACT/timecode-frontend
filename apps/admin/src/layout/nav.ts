@@ -30,7 +30,10 @@ export const NAV: NavGroup[] = [
   },
   {
     label: '관리',
-    items: [{ to: '/ops', label: '운영', superAdminOnly: true }],
+    items: [
+      { to: '/feedback', label: '피드백' },
+      { to: '/ops', label: '운영', superAdminOnly: true },
+    ],
   },
 ]
 
