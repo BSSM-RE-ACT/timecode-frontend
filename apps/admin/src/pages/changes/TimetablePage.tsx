@@ -445,7 +445,7 @@ export function TimetablePage() {
                             key={c.key}
                             scope="col"
                             className={cn(
-                              'h-9 border-b border-b-line-strong text-[13px] font-medium',
+                              'h-9 border-r border-b border-r-line border-b-line-strong text-[13px] font-medium last:border-r-0',
                               !pick && c.group === marked
                                 ? 'bg-brand-50 text-brand-600'
                                 : 'bg-canvas',
@@ -473,7 +473,10 @@ export function TimetablePage() {
                             return (
                               <td
                                 key={c.key}
-                                className={cn('border-b border-line', pick ? 'p-0.5' : 'p-0')}
+                                className={cn(
+                                  'border-r border-b border-line last:border-r-0',
+                                  pick ? 'p-0.5' : 'p-0',
+                                )}
                               >
                                 <CellButton
                                   board={grid}
@@ -671,7 +674,7 @@ function CellButton({
       className={cn(
         // 위에 붙은 줄과 왼쪽 열에 가리지 않게 스크롤 여백을 둔다
         'scroll-mt-60 scroll-mb-4 scroll-ml-16 max-md:scroll-mt-80',
-        'flex w-full flex-col justify-center overflow-hidden text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500',
+        'flex w-full flex-col justify-center overflow-hidden text-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500',
         small
           ? 'h-[60px] rounded-cell px-2.5 text-[13px] leading-[1.35]'
           : 'h-16 px-2.5 text-[13px]',

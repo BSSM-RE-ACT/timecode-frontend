@@ -239,18 +239,34 @@ export function SheetStep({ plan, store, data }: Props) {
           </colgroup>
           <thead>
             <tr>
-              <th className="sticky left-0 z-20 border-b border-line bg-canvas" aria-label="학급" />
+              <th
+                rowSpan={2}
+                className="sticky left-0 z-20 border-b border-line bg-canvas"
+                aria-label="학급"
+              />
+              {ALL.filter((s) => s % 7 === 0).map((s) => (
+                <th
+                  key={s}
+                  scope="colgroup"
+                  colSpan={7}
+                  className="h-6 border-l border-l-line-strong text-center text-xs font-medium text-fg"
+                >
+                  {slotName(s)[0]}
+                </th>
+              ))}
+            </tr>
+            <tr>
               {ALL.map((s) => (
                 <th
                   key={s}
                   scope="col"
                   aria-label={slotName(s)}
                   className={cn(
-                    'h-6 border-b border-line px-1 text-left font-mono text-[11px] font-normal',
-                    s % 7 === 0 ? 'border-l border-l-line-strong' : 'text-fg-muted',
+                    'h-6 border-r border-b border-line p-0 text-center font-mono text-[11px] font-normal text-fg-muted',
+                    s % 7 === 0 && 'border-l border-l-line-strong',
                   )}
                 >
-                  {s % 7 === 0 ? `${slotName(s)[0]} 1` : periodOf(s)}
+                  {periodOf(s)}
                 </th>
               ))}
             </tr>
@@ -292,7 +308,7 @@ export function SheetStep({ plan, store, data }: Props) {
                           : undefined
                       }
                       className={cn(
-                        'relative h-11 scroll-mt-28 scroll-ml-16 cursor-cell overflow-hidden border-r border-b border-line px-1 select-none',
+                        'relative h-11 scroll-mt-28 scroll-ml-16 cursor-cell overflow-hidden border-r border-b border-line px-1 text-center select-none',
                         slot % 7 === 0 && 'border-l border-l-line-strong',
                         dayOf(slot) === dayOf(slot + 1) &&
                           periodOf(slot) === 4 &&
@@ -342,7 +358,7 @@ export function SheetStep({ plan, store, data }: Props) {
                           onPaste={onPaste}
                           onBlur={() => editing && commit()}
                           className={cn(
-                            'absolute inset-0.5 px-0.5 text-[12px] outline-none',
+                            'absolute inset-0.5 px-0.5 text-center text-[12px] outline-none',
                             editing ? 'bg-canvas' : 'cursor-cell bg-transparent caret-transparent',
                           )}
                         />

@@ -97,18 +97,34 @@ export function PlanTable(p: Props) {
         </colgroup>
         <thead>
           <tr>
-            <th className="sticky left-0 z-10 border-b border-line bg-canvas" aria-label="이름" />
+            <th
+              rowSpan={2}
+              className="sticky left-0 z-10 border-b border-line bg-canvas"
+              aria-label="이름"
+            />
+            {ALL.filter((s) => s % 7 === 0).map((s) => (
+              <th
+                key={s}
+                scope="colgroup"
+                colSpan={7}
+                className="h-6 border-l border-l-line-strong text-center text-xs font-medium text-fg"
+              >
+                {slotName(s)[0]}
+              </th>
+            ))}
+          </tr>
+          <tr>
             {ALL.map((s) => (
               <th
                 key={s}
                 scope="col"
                 aria-label={slotName(s)}
                 className={cn(
-                  'h-6 border-b border-line px-1 text-left font-mono text-[11px] font-normal whitespace-nowrap',
-                  s % 7 === 0 ? 'border-l border-l-line-strong' : 'text-fg-muted',
+                  'h-6 border-r border-b border-line p-0 text-center font-mono text-[11px] font-normal whitespace-nowrap text-fg-muted',
+                  s % 7 === 0 && 'border-l border-l-line-strong',
                 )}
               >
-                {s % 7 === 0 ? `${slotName(s)[0]} 1` : periodOf(s)}
+                {periodOf(s)}
               </th>
             ))}
           </tr>

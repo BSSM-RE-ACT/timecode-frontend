@@ -120,9 +120,24 @@ export function BoardSection(p: Props) {
             </colgroup>
             <thead>
               <tr>
-                <th className="sticky top-0 left-0 z-20 border-b border-line bg-canvas">
+                <th rowSpan={2} className="sticky top-0 left-0 z-20 border-b border-line bg-canvas">
                   <span className="sr-only">{p.title}</span>
                 </th>
+                {p.days.map((d) => (
+                  <th
+                    key={d.date}
+                    scope="colgroup"
+                    colSpan={p.periods.length}
+                    className={cn(
+                      'sticky top-0 z-10 h-6 border-l border-l-line-strong bg-canvas text-center text-xs font-medium',
+                      d.date === now ? 'text-brand-500' : 'text-fg',
+                    )}
+                  >
+                    {dayName(d.date)}
+                  </th>
+                ))}
+              </tr>
+              <tr>
                 {p.days.flatMap((d) =>
                   p.periods.map((n) => (
                     <th
@@ -130,12 +145,11 @@ export function BoardSection(p: Props) {
                       scope="col"
                       aria-label={slotLabel(d.date, n)}
                       className={cn(
-                        'sticky top-0 z-10 h-6 border-b border-line bg-canvas px-1 text-left font-mono text-[11px] font-normal whitespace-nowrap',
-                        n === 1 ? 'border-l border-l-line-strong' : 'text-fg-muted',
-                        n === 1 && (d.date === now ? 'text-brand-500' : 'text-fg'),
+                        'sticky top-6 z-10 h-6 border-b border-l border-b-line bg-canvas p-0 text-center font-mono text-[11px] font-normal whitespace-nowrap text-fg-muted',
+                        n === 1 ? 'border-l-line-strong' : 'border-l-line',
                       )}
                     >
-                      {n === 1 ? `${dayName(d.date)} 1` : shortPeriod(n)}
+                      {shortPeriod(n)}
                     </th>
                   )),
                 )}
@@ -215,7 +229,7 @@ const Row = memo(function Row({
               draggable={list.length === 1 && whyNotMovable(cell) === null}
               className={cn(
                 'relative h-[33px] overflow-hidden border-b border-line px-0.5 text-center select-none',
-                n === 1 && !marked && 'border-l border-l-line-strong',
+                !marked && (n === 1 ? 'border-l border-l-line-strong' : 'border-l border-l-line'),
                 d.day_off && 'bg-subtle',
                 list.length === 1 && 'cursor-grab hover:bg-subtle',
                 marked && 'border-l-2 border-l-changed bg-changed-bg',

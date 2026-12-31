@@ -142,10 +142,10 @@ export function CompareDayTable({
           <th scope="col" className="font-normal">
             <span className="sr-only">교시</span>
           </th>
-          <th scope="col" className="font-normal wrap-anywhere">
+          <th scope="col" className="pl-[9px] font-normal wrap-anywhere">
             {names.a}
           </th>
-          <th scope="col" className="font-normal wrap-anywhere">
+          <th scope="col" className="pl-[9px] font-normal wrap-anywhere">
             {names.b}
           </th>
         </tr>
@@ -210,7 +210,7 @@ export function CompareGroupTables({
                   <span className="sr-only">교시</span>
                 </th>
                 {days.map((day) => (
-                  <th key={day.date} scope="col" className="h-8">
+                  <th key={day.date} scope="col" className="h-8 p-0 pl-[9px] text-left">
                     <DayHead day={day} today={today} />
                   </th>
                 ))}
@@ -287,7 +287,7 @@ export function CompareTeacherTable({
             <span className="sr-only">교시</span>
           </th>
           {days.map((day) => (
-            <th key={day.date} colSpan={2} scope="colgroup" className="pl-1.5">
+            <th key={day.date} colSpan={2} scope="colgroup" className="pl-[9px]">
               <DayHead day={day} today={today} />
             </th>
           ))}
@@ -298,7 +298,7 @@ export function CompareTeacherTable({
               <th
                 key={date + side}
                 scope="col"
-                className="border-b border-line pb-1.5 pl-1.5 font-normal wrap-anywhere"
+                className="border-b border-line pb-1.5 pl-[9px] font-normal wrap-anywhere"
               >
                 {names[side]}
               </th>

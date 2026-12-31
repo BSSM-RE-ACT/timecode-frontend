@@ -188,7 +188,7 @@ function ClassGrid({
                       aria-pressed={chosen}
                       onClick={() => onCell(ref)}
                       className={cn(
-                        'flex h-[62px] w-full flex-col justify-center rounded-cell px-2.5 text-left',
+                        'flex h-[62px] w-full flex-col justify-center rounded-cell px-2.5 text-center',
                         cell && cell.status !== 'normal'
                           ? 'bg-changed-bg inset-shadow-[2px_0_0_var(--color-changed)]'
                           : 'bg-subtle',
