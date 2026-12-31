@@ -445,7 +445,7 @@ export function TimetablePage() {
                             key={c.key}
                             scope="col"
                             className={cn(
-                              'h-9 border-b border-b-line-strong text-[13px] font-medium',
+                              'h-9 border-r border-b border-r-line border-b-line-strong text-[13px] font-medium last:border-r-0',
                               !pick && c.group === marked
                                 ? 'bg-brand-50 text-brand-600'
                                 : 'bg-canvas',
@@ -473,7 +473,10 @@ export function TimetablePage() {
                             return (
                               <td
                                 key={c.key}
-                                className={cn('border-b border-line', pick ? 'p-0.5' : 'p-0')}
+                                className={cn(
+                                  'border-r border-b border-line last:border-r-0',
+                                  pick ? 'p-0.5' : 'p-0',
+                                )}
                               >
                                 <CellButton
                                   board={grid}

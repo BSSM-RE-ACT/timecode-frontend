@@ -127,10 +127,8 @@ function BlockCell({
     <td
       rowSpan={hours}
       className={cn(
-        'relative border-b border-line p-0 align-top',
-        isGroup
-          ? 'border-l border-l-line/60 md:border-l-0'
-          : 'text-center md:border-l md:text-left',
+        'relative border-b border-l border-line p-0 align-top',
+        !isGroup && 'text-center md:text-left',
         !isGroup && isToday && 'bg-subtle',
         isGroup && hours > 1 && !framed && 'bg-subtle md:bg-transparent',
       )}
@@ -238,10 +236,8 @@ export function WeeklyGrid({
                 scope="col"
                 aria-current={isToday ? 'date' : undefined}
                 className={cn(
-                  'relative border-b border-line-strong px-0 pt-1 pb-0.5 text-center font-normal md:py-3 md:pl-3.5 md:text-left',
-                  isGroup
-                    ? 'border-l border-l-line/60 md:border-l-0'
-                    : 'md:border-t md:border-l md:border-t-line md:border-l-line',
+                  'relative border-b border-l border-b-line-strong border-l-line px-0 pt-1 pb-0.5 text-center font-normal md:py-3 md:pl-3.5 md:text-left',
+                  !isGroup && 'md:border-t md:border-t-line',
                   !isGroup && isToday && 'md:bg-subtle',
                 )}
               >
@@ -314,10 +310,7 @@ export function WeeklyGrid({
                     <td
                       key={date}
                       rowSpan={row === 0 && splitAfter ? splitAfter : rows.length - row}
-                      className={cn(
-                        'border-b border-line bg-subtle px-1 pt-2 text-center align-top text-xs leading-[1.4] font-medium wrap-anywhere text-fg-secondary md:pt-3 md:text-sm',
-                        isGroup ? 'border-l border-l-line/60 md:border-l-0' : 'md:border-l',
-                      )}
+                      className="border-b border-l border-line bg-subtle px-1 pt-2 text-center align-top text-xs leading-[1.4] font-medium wrap-anywhere text-fg-secondary md:pt-3 md:text-sm"
                     >
                       {row === 0 ? holiday : <span className="sr-only">{holiday}</span>}
                     </td>
@@ -330,8 +323,7 @@ export function WeeklyGrid({
                     <td
                       key={date}
                       className={cn(
-                        'border-b border-line p-0',
-                        isGroup ? 'border-l border-l-line/60 md:border-l-0' : 'md:border-l',
+                        'border-b border-l border-line p-0',
                         !isGroup && isToday && 'bg-subtle',
                       )}
                     />

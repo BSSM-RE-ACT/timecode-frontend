@@ -131,7 +131,9 @@ export function BoardSection(p: Props) {
                       aria-label={slotLabel(d.date, n)}
                       className={cn(
                         'sticky top-0 z-10 h-6 border-b border-line bg-canvas px-1 text-left font-mono text-[11px] font-normal whitespace-nowrap',
-                        n === 1 ? 'border-l border-l-line-strong' : 'text-fg-muted',
+                        n === 1
+                          ? 'border-l border-l-line-strong'
+                          : 'border-l border-l-line text-fg-muted',
                         n === 1 && (d.date === now ? 'text-brand-500' : 'text-fg'),
                       )}
                     >
@@ -215,7 +217,7 @@ const Row = memo(function Row({
               draggable={list.length === 1 && whyNotMovable(cell) === null}
               className={cn(
                 'relative h-[33px] overflow-hidden border-b border-line px-0.5 text-center select-none',
-                n === 1 && !marked && 'border-l border-l-line-strong',
+                !marked && (n === 1 ? 'border-l border-l-line-strong' : 'border-l border-l-line'),
                 d.day_off && 'bg-subtle',
                 list.length === 1 && 'cursor-grab hover:bg-subtle',
                 marked && 'border-l-2 border-l-changed bg-changed-bg',

@@ -106,7 +106,7 @@ export function RoomsPage() {
                           aria-label={slotLabel(d.date, n)}
                           className={cn(
                             'h-6 border-b border-line text-center font-mono text-[11px] font-normal whitespace-nowrap text-fg-muted',
-                            n === 1 && 'border-l border-l-line-strong',
+                            n === 1 ? 'border-l border-l-line-strong' : 'border-l border-l-line',
                             d.date === date && n === period && 'font-medium text-brand-500',
                           )}
                         >
@@ -146,7 +146,10 @@ export function RoomsPage() {
                                 }
                                 className={cn(
                                   'h-[45px] border-b border-line p-0 text-center font-mono text-[11px] text-fg',
-                                  n === 1 && !changed && 'border-l border-l-line-strong',
+                                  !changed &&
+                                    (n === 1
+                                      ? 'border-l border-l-line-strong'
+                                      : 'border-l border-l-line'),
                                   list.length > 0 && 'bg-subtle',
                                   changed && 'border-l-2 border-l-changed bg-changed-bg',
                                   d.date === date && n === period && 'bg-brand-50',

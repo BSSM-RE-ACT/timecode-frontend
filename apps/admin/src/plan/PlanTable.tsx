@@ -104,7 +104,7 @@ export function PlanTable(p: Props) {
                 scope="col"
                 aria-label={slotName(s)}
                 className={cn(
-                  'h-6 border-b border-line px-1 text-left font-mono text-[11px] font-normal whitespace-nowrap',
+                  'h-6 border-r border-b border-line px-1 text-left font-mono text-[11px] font-normal whitespace-nowrap',
                   s % 7 === 0 ? 'border-l border-l-line-strong' : 'text-fg-muted',
                 )}
               >
