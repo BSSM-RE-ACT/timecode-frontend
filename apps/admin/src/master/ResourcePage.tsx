@@ -4,7 +4,14 @@ import { Button, cn } from '@timecode/ui'
 import { josa } from '../josa'
 import { Page } from '../layout/Page'
 import { TABS } from '../layout/nav'
-import { useList, useRemove, useSave, type ResourceName, type Resources } from './api'
+import {
+  useList,
+  useRemove,
+  useSave,
+  type ResourceName,
+  type Resources,
+  type Rollback,
+} from './api'
 import { FormDialog, QueryGate, RowButton, SearchInput, Table, inputClass, type Column } from './ui'
 import { useToast } from './useToast'
 
@@ -42,8 +49,8 @@ type Props<K extends ResourceName> = {
     values: FormValues,
     set: (values: FormValues) => void,
   ) => ReactNode
-  /** 본문보다 먼저 저장할 것 */
-  beforeSave?: (row: Resources[K] | null, values: FormValues) => Promise<void>
+  /** 본문보다 먼저 저장할 것. 본문이 실패하면 돌려준 함수로 되돌린다 */
+  beforeSave?: (row: Resources[K] | null, values: FormValues) => Promise<Rollback>
   deleteNote?: string
   note?: ReactNode
   /** 같이 필요한 다른 목록 */
@@ -93,7 +100,7 @@ export function ResourcePage<K extends Exclude<ResourceName, 'holidays' | 'day-s
     setProblem(found)
     if (found) return
     const body = props.toBody(values)
-    const before = () => props.beforeSave?.(row, values) ?? Promise.resolve()
+    const before = () => props.beforeSave?.(row, values) ?? Promise.resolve(undefined)
     const input = row
       ? { key: row.id, body: { ...body, version: row.version }, before }
       : { body, before }

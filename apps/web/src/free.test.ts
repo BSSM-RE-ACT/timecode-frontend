@@ -13,6 +13,17 @@ it('오늘은 지금이나 다음 교시, 다른 날과 수업이 끝난 뒤에�
   expect(firstPeriod(periods, null)).toBe(1)
 })
 
+it('방과후 둘째 교시에도 화면에 있는 묶음의 첫 교시를 고른다', () => {
+  const periods = [
+    { number: 8, start: '16:30', end: '17:20' },
+    { number: 9, start: '17:20', end: '18:10' },
+    { number: 10, start: '19:00', end: '19:50' },
+    { number: 11, start: '19:50', end: '20:40' },
+  ]
+  expect(firstPeriod(periods, '17:30')).toBe(8)
+  expect(firstPeriod(periods, '20:00')).toBe(10)
+})
+
 it('공강 선생님의 과목과 그날 시수를 한 줄로 만든다', () => {
   const day = readTeachers({
     date: '2026-11-17',

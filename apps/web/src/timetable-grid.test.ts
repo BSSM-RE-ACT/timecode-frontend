@@ -78,6 +78,15 @@ it('같은 교시의 합반 수업은 한 칸에 넣고 한 시간으로 센다'
   expect(countHours(days)).toBe(1)
 })
 
+it('휴강과 행사는 수업 시간으로 세지 않는다', () => {
+  const days = read(
+    cell(1, '체육'),
+    cell(2, '국어', { status: 'cancelled' }),
+    cell(3, '수학', { status: 'event' }),
+  )
+  expect(countHours(days)).toBe(1)
+})
+
 it('무엇이 바뀌었는지 과목, 교사, 교실 순으로 찾는다', () => {
   const change = (subject: string, extra = {}) =>
     lessons(cell(1, subject, { ...changed, ...extra }))[0]?.change

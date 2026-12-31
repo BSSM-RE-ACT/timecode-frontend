@@ -3,7 +3,7 @@ import type { BaseSlotRead } from '@timecode/api'
 import { cn } from '@timecode/ui'
 import { ApiError, request } from '../http'
 import { josa } from '../josa'
-import { roomsError, saveRooms } from '../schedule/baseRooms'
+import { revertBatch, roomsError, saveRooms } from '../schedule/baseRooms'
 import { today } from '../schedule/dates'
 import { useList, type Room } from './api'
 import { NoRooms } from './NoRooms'
@@ -90,7 +90,8 @@ export function SubjectsPage() {
         const changed = roomChanges(lessons(s?.id), values)
         if (!changed.length) return
         try {
-          await saveRooms({ effective_from: from, slots: changed })
+          const { batch_id } = await saveRooms({ effective_from: from, slots: changed })
+          return () => revertBatch(batch_id)
         } catch (e) {
           throw new ApiError(409, roomsError(e))
         }
@@ -161,8 +162,8 @@ function LessonRooms({ lessons, text, rooms, values, onChange, from }: Props) {
         )
       })}
       <p className="text-xs leading-[1.5] text-fg-muted">
-        {Number(from.slice(5, 7))}월 {Number(from.slice(8))}일부터 매주 바뀌고 지난 시간표는
-        그대로예요. 하루만 바꾸려면 시간표 변경에서 바꿔 주세요.
+        {Number(from.slice(5, 7))}월 {Number(from.slice(8))}일부터 매주 바뀌고 지난 시간표와 이미
+        교체해 둔 날은 그대로예요. 하루만 바꾸려면 시간표 변경에서 바꿔 주세요.
       </p>
     </fieldset>
   )
