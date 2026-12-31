@@ -128,7 +128,7 @@ function BlockCell({
       rowSpan={hours}
       className={cn(
         'relative border-b border-l border-line p-0 align-top',
-        !isGroup && 'text-center md:text-left',
+        'text-center md:text-left',
         !isGroup && isToday && 'bg-subtle',
         isGroup && hours > 1 && !framed && 'bg-subtle md:bg-transparent',
       )}
@@ -149,7 +149,7 @@ function BlockCell({
       <div
         className={cn(
           'relative flex flex-col gap-1.5 py-2 md:py-3 md:pr-2.5',
-          isGroup ? 'pr-0.5 pl-1.5 md:pl-3.5' : 'px-1 md:pl-3.5',
+          isGroup ? 'px-0.5 md:pl-3.5' : 'px-1 md:pl-3.5',
         )}
       >
         {block.lessons.map((lesson, index) => (
@@ -280,11 +280,11 @@ export function WeeklyGrid({
             <tr key={period}>
               <th
                 scope="row"
-                className="h-[60px] border-b border-line p-0 pt-2 align-top font-mono font-normal md:h-[70px] md:pt-3"
+                className="h-[60px] border-b border-line p-0 pt-2 text-center align-top font-mono font-normal md:text-left md:h-[70px] md:pt-3"
               >
-                <span className="block pl-1 text-[11px] leading-[1.3] text-fg-muted md:pl-0 md:text-[13px] md:font-medium md:text-fg">
+                <span className="block text-[11px] leading-[1.3] text-fg-muted md:text-[13px] md:font-medium md:text-fg">
                   {afterschool ? (
-                    <span className="-ml-1 block font-sans text-[10px] md:ml-0 md:text-[13px]">
+                    <span className="block font-sans text-[10px] md:text-[13px]">
                       방과
                       <wbr />후{afterschool}
                     </span>
@@ -310,7 +310,7 @@ export function WeeklyGrid({
                     <td
                       key={date}
                       rowSpan={row === 0 && splitAfter ? splitAfter : rows.length - row}
-                      className="border-b border-l border-line bg-subtle px-1 pt-2 text-center align-top text-xs leading-[1.4] font-medium wrap-anywhere text-fg-secondary md:pt-3 md:text-sm"
+                      className="border-b border-l border-line bg-subtle px-1 pt-2 text-center align-top text-xs md:pl-3.5 md:text-left leading-[1.4] font-medium wrap-anywhere text-fg-secondary md:pt-3 md:text-sm"
                     >
                       {row === 0 ? holiday : <span className="sr-only">{holiday}</span>}
                     </td>

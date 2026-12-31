@@ -91,7 +91,7 @@ export function RoomsPage() {
                         key={d.date}
                         scope="colgroup"
                         colSpan={periods.length}
-                        className="h-7 border-l border-l-line-strong px-1.5 text-left text-xs font-medium text-fg"
+                        className="h-7 border-l border-l-line-strong text-center text-xs font-medium text-fg"
                       >
                         {dayName(d.date)} {Number(d.date.slice(8))}
                       </th>
