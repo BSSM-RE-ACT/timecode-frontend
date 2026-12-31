@@ -82,7 +82,7 @@ export function ClassOverview({ board, index, classes, week }: Props) {
             return (
               <tr
                 key={g.id}
-                className={cn('border-t', newGrade ? 'border-t-line-strong' : 'border-t-line')}
+                className={cn('border-t', newGrade ? 'border-t-fg-muted' : 'border-t-line')}
                 style={{ height: `${rowHeight(classes.length)}mm` }}
               >
                 <th
@@ -104,19 +104,10 @@ export function ClassOverview({ board, index, classes, week }: Props) {
                         className={cn(
                           'relative overflow-hidden border-r p-0 align-middle',
                           n === PERIODS.length ? 'border-r-fg-muted' : 'border-r-line',
-                          d.day_off && `bg-subtle ${KEEP_COLOR}`,
+                          d.day_off && !marked && `bg-subtle ${KEEP_COLOR}`,
                           marked && `bg-changed-bg ${KEEP_COLOR}`,
                         )}
                       >
-                        {marked && (
-                          <span
-                            aria-hidden
-                            className={cn(
-                              'absolute inset-y-0 left-0 w-[0.4mm] bg-changed',
-                              KEEP_COLOR,
-                            )}
-                          />
-                        )}
                         {cell && <OverviewText cell={cell} index={index} />}
                       </td>
                     )

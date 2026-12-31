@@ -42,6 +42,9 @@ export function SheetStep({ plan, store, data }: Props) {
   const closed = useMemo(() => new Set(plan.closed), [plan.closed])
 
   const group = groups[active.row]
+  /** 아래가 다른 학년이면 진한 줄로 나눈다 */
+  const lastOfGrade = (row: number) =>
+    row < groups.length - 1 && groups[row + 1]!.grade !== groups[row]!.grade
   const cellAt = (p: Point) => cells.get(cellKey(groups[p.row]!.id, p.slot))
   const current = group && cellAt(active)
   const hints = useMemo(
@@ -249,7 +252,7 @@ export function SheetStep({ plan, store, data }: Props) {
                   key={s}
                   scope="colgroup"
                   colSpan={7}
-                  className="h-6 border-l border-l-line-strong text-center text-xs font-medium text-fg"
+                  className="h-6 border-l border-l-fg-muted text-center text-xs font-medium text-fg"
                 >
                   {slotName(s)[0]}
                 </th>
@@ -263,7 +266,7 @@ export function SheetStep({ plan, store, data }: Props) {
                   aria-label={slotName(s)}
                   className={cn(
                     'h-6 border-r border-b border-line p-0 text-center font-mono text-[11px] font-normal text-fg-muted',
-                    s % 7 === 0 && 'border-l border-l-line-strong',
+                    s % 7 === 0 && 'border-l border-l-fg-muted',
                   )}
                 >
                   {periodOf(s)}
@@ -276,7 +279,10 @@ export function SheetStep({ plan, store, data }: Props) {
               <tr key={g.id}>
                 <th
                   scope="row"
-                  className="sticky left-0 z-20 border-b border-line bg-canvas pr-2 text-left text-[13px] font-normal text-fg-secondary"
+                  className={cn(
+                    'sticky left-0 z-20 border-b border-line bg-canvas pr-2 text-left text-[13px] font-normal text-fg-secondary',
+                    lastOfGrade(row) && 'border-b-fg-muted',
+                  )}
                 >
                   {g.code}{' '}
                   <span className="font-mono text-[11px] text-fg-muted">
@@ -309,10 +315,11 @@ export function SheetStep({ plan, store, data }: Props) {
                       }
                       className={cn(
                         'relative h-11 scroll-mt-28 scroll-ml-16 cursor-cell overflow-hidden border-r border-b border-line px-1 text-center select-none',
-                        slot % 7 === 0 && 'border-l border-l-line-strong',
+                        slot % 7 === 0 && 'border-l border-l-fg-muted',
                         dayOf(slot) === dayOf(slot + 1) &&
                           periodOf(slot) === 4 &&
                           'border-r-line-strong',
+                        lastOfGrade(row) && 'border-b-fg-muted',
                         closed.has(slot) && 'bg-subtle',
                         chosen && 'bg-brand-50',
                         here && 'outline-2 -outline-offset-2 outline-brand-500',

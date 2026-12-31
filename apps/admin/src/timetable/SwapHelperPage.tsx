@@ -189,9 +189,7 @@ function ClassGrid({
                       onClick={() => onCell(ref)}
                       className={cn(
                         'flex h-[62px] w-full flex-col justify-center rounded-cell px-2.5 text-center',
-                        cell && cell.status !== 'normal'
-                          ? 'bg-changed-bg inset-shadow-[2px_0_0_var(--color-changed)]'
-                          : 'bg-subtle',
+                        cell && cell.status !== 'normal' ? 'bg-changed-bg' : 'bg-subtle',
                         chosen && 'outline-2 outline-brand-500',
                         !chosen &&
                           check?.ok &&

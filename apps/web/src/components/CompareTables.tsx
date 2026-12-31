@@ -64,7 +64,7 @@ function CompareCell({
       className={cn(
         'flex h-full min-h-[52px] flex-col justify-center gap-1.5 rounded-cell border px-2 py-1.5 text-left leading-[1.3] md:min-h-[58px]',
         cancelled ? 'bg-cancel-bg' : changed ? 'bg-changed-bg' : 'bg-subtle',
-        same ? 'border-brand-500' : changed ? 'border-changed' : 'border-transparent',
+        same ? 'border-brand-500' : 'border-transparent',
         hover && 'outline-2 -outline-offset-2 outline-brand-500',
       )}
     >

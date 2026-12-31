@@ -14,7 +14,8 @@ import type { BoardDay, CellRef } from '@timecode/api'
 import { dayName, today } from '../schedule/dates'
 import { shortPeriod, slotLabel } from './week'
 
-export type SectionRow = { id: number; label: string }
+/** lastOfGrade: 아래가 다른 학년이면 진한 줄로 나눈다 */
+export type SectionRow = { id: number; label: string; lastOfGrade?: boolean }
 
 type Props = {
   title: string
@@ -129,7 +130,7 @@ export function BoardSection(p: Props) {
                     scope="colgroup"
                     colSpan={p.periods.length}
                     className={cn(
-                      'sticky top-0 z-10 h-6 border-l border-l-line-strong bg-canvas text-center text-xs font-medium',
+                      'sticky top-0 z-10 h-6 border-l border-l-fg-muted bg-canvas text-center text-xs font-medium',
                       d.date === now ? 'text-brand-500' : 'text-fg',
                     )}
                   >
@@ -146,7 +147,7 @@ export function BoardSection(p: Props) {
                       aria-label={slotLabel(d.date, n)}
                       className={cn(
                         'sticky top-6 z-10 h-6 border-b border-l border-b-line bg-canvas p-0 text-center font-mono text-[11px] font-normal whitespace-nowrap text-fg-muted',
-                        n === 1 ? 'border-l-line-strong' : 'border-l-line',
+                        n === 1 ? 'border-l-fg-muted' : 'border-l-line',
                       )}
                     >
                       {shortPeriod(n)}
@@ -200,7 +201,10 @@ const Row = memo(function Row({
     <tr>
       <th
         scope="row"
-        className="sticky left-0 z-10 truncate border-b border-line bg-canvas pr-2 text-left text-[13px] font-normal text-fg-secondary"
+        className={cn(
+          'sticky left-0 z-10 truncate border-b border-line bg-canvas pr-2 text-left text-[13px] font-normal text-fg-secondary',
+          row.lastOfGrade && 'border-b-fg-muted',
+        )}
       >
         {row.label}
       </th>
@@ -229,10 +233,11 @@ const Row = memo(function Row({
               draggable={list.length === 1 && whyNotMovable(cell) === null}
               className={cn(
                 'relative h-[33px] overflow-hidden border-b border-line px-0.5 text-center select-none',
-                !marked && (n === 1 ? 'border-l border-l-line-strong' : 'border-l border-l-line'),
-                d.day_off && 'bg-subtle',
+                n === 1 ? 'border-l border-l-fg-muted' : 'border-l border-l-line',
+                row.lastOfGrade && 'border-b-fg-muted',
+                d.day_off && !marked && 'bg-subtle',
                 list.length === 1 && 'cursor-grab hover:bg-subtle',
-                marked && 'border-l-2 border-l-changed bg-changed-bg',
+                marked && 'bg-changed-bg',
                 candidate && 'outline-1 -outline-offset-2 outline-brand-500 outline-dashed',
                 (has(source) || has(target)) &&
                   'bg-brand-50 outline-2 -outline-offset-2 outline-brand-500',
