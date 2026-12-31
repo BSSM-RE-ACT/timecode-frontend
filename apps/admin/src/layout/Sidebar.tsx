@@ -32,6 +32,7 @@ export function Sidebar({ user, semester, warnings, onLogout, footer }: Props) {
                 <NavLink
                   key={item.to}
                   to={item.to}
+                  end={item.end}
                   className={({ isActive }) =>
                     cn(
                       'flex items-center justify-between rounded-md px-2 py-[7px] text-sm leading-[1.5] transition',

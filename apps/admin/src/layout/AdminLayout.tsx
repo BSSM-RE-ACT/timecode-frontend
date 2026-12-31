@@ -61,7 +61,9 @@ export function AdminLayout() {
             footer={<FontSizeControl {...fontSize} />}
           />
         </MenuDrawer>
-        <LogoMark suffix="admin" />
+        <Link to="/" aria-label="첫 화면으로">
+          <LogoMark suffix="admin" />
+        </Link>
         {/* 메뉴를 열지 않아도 확인할 경고가 있는지 보이게 */}
         {!!warningCount && (
           <Link
