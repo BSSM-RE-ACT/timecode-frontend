@@ -42,7 +42,11 @@ export function BoardPage() {
       teachers: board.teachers
         .filter((t) => !grade || teaches(t.id))
         .map((t) => ({ id: t.id, label: t.name })),
-      groups: groups.map((g) => ({ id: g.id, label: g.code })),
+      groups: groups.map((g, i) => ({
+        id: g.id,
+        label: g.code,
+        lastOfGrade: i < groups.length - 1 && groups[i + 1]!.grade !== g.grade,
+      })),
       rooms: board.rooms.filter((r) => r.is_special).map((r) => ({ id: r.id, label: r.name })),
     }
   }, [board, index, grade])

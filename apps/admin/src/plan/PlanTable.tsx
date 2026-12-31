@@ -28,6 +28,7 @@ export function PlanTable(p: Props) {
       key: `${p.prefix}${x.id}`,
       id: x.id,
       label: view === 'group' ? data.group(x.id) : x.name,
+      grade: 'grade' in x ? x.grade : null,
     }))
     .filter((r) => grid.rows.has(r.key))
   const closed = new Set(plan.closed)
@@ -107,7 +108,7 @@ export function PlanTable(p: Props) {
                 key={s}
                 scope="colgroup"
                 colSpan={7}
-                className="h-6 border-l border-l-line-strong text-center text-xs font-medium text-fg"
+                className="h-6 border-l border-l-fg-muted text-center text-xs font-medium text-fg"
               >
                 {slotName(s)[0]}
               </th>
@@ -121,7 +122,7 @@ export function PlanTable(p: Props) {
                 aria-label={slotName(s)}
                 className={cn(
                   'h-6 border-r border-b border-line p-0 text-center font-mono text-[11px] font-normal whitespace-nowrap text-fg-muted',
-                  s % 7 === 0 && 'border-l border-l-line-strong',
+                  s % 7 === 0 && 'border-l border-l-fg-muted',
                 )}
               >
                 {periodOf(s)}
@@ -130,7 +131,9 @@ export function PlanTable(p: Props) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => {
+          {rows.map((r, i) => {
+            const next = rows[i + 1]
+            const lastOfGrade = !!next && next.grade !== r.grade
             const row = grid.rows.get(r.key)!
             const target = card !== -1 && grid.resources[card]!.includes(r.key)
             const off = new Set(view === 'teacher' ? plan.teacherOff[r.id] : [])
@@ -139,7 +142,10 @@ export function PlanTable(p: Props) {
               <tr key={r.key}>
                 <th
                   scope="row"
-                  className="sticky left-0 z-10 truncate border-b border-line bg-canvas pr-2 text-left text-[13px] font-normal text-fg-secondary"
+                  className={cn(
+                    'sticky left-0 z-10 truncate border-b border-line bg-canvas pr-2 text-left text-[13px] font-normal text-fg-secondary',
+                    lastOfGrade && 'border-b-fg-muted',
+                  )}
                 >
                   {r.label} <span className="font-mono text-[11px] text-fg-muted">{hours}</span>
                 </th>
@@ -156,8 +162,9 @@ export function PlanTable(p: Props) {
                       draggable={c !== -1 && !grid.fixed[c]}
                       className={cn(
                         'relative h-[33px] overflow-hidden border-r border-b border-line px-0.5 text-center select-none',
-                        s % 7 === 0 && 'border-l border-l-line-strong',
+                        s % 7 === 0 && 'border-l border-l-fg-muted',
                         joined && 'border-r-transparent',
+                        lastOfGrade && 'border-b-fg-muted',
                         (closed.has(s) || off.has(s)) && 'bg-subtle',
                         c !== -1 && 'cursor-pointer hover:bg-subtle',
                         target &&

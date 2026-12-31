@@ -210,8 +210,9 @@ export function TimetablePage() {
   const rows = classes.filter((g) => !grade || g.grade === grade)
   /** 평소에는 그날의 모든 반, 수업을 고르면 그 반의 여러 주 */
   const columns: Column[] = !pick
-    ? rows.map((g) => ({
+    ? rows.map((g, i) => ({
         key: String(g.id),
+        lastOfGrade: i < rows.length - 1 && rows[i + 1]!.grade !== g.grade,
         head: g.code,
         date,
         group: g.id,
@@ -445,7 +446,8 @@ export function TimetablePage() {
                             key={c.key}
                             scope="col"
                             className={cn(
-                              'h-9 border-r border-b border-r-line border-b-line-strong text-[13px] font-medium last:border-r-0',
+                              'h-9 border-r border-b border-line border-b-line-strong text-[13px] font-medium last:border-r-0',
+                              pick ? 'border-r-line-strong' : c.lastOfGrade && 'border-r-fg-muted',
                               !pick && c.group === marked
                                 ? 'bg-brand-50 text-brand-600'
                                 : 'bg-canvas',
@@ -475,6 +477,9 @@ export function TimetablePage() {
                                 key={c.key}
                                 className={cn(
                                   'border-r border-b border-line last:border-r-0',
+                                  pick
+                                    ? 'border-r-line-strong'
+                                    : c.lastOfGrade && 'border-r-fg-muted',
                                   pick ? 'p-0.5' : 'p-0',
                                 )}
                               >
@@ -585,7 +590,14 @@ const DIALOGS = {
   room: RoomDialog,
   edit: EditDialog,
 }
-type Column = { key: string; head: string; date: string; group: number; dayOff: boolean }
+type Column = {
+  key: string
+  head: string
+  date: string
+  group: number
+  dayOff: boolean
+  lastOfGrade?: boolean
+}
 /** 고른 수업의 주 뒤로 볼 수 있는 가장 많은 주 */
 const MAX_AHEAD = 4
 
@@ -682,9 +694,6 @@ function CellButton({
         look === 'open' && 'hover:bg-brand-500/25',
         look === 'wide' && 'hover:bg-brand-50',
         look === 'dim' && 'cursor-default',
-        mark &&
-          (!look || look === 'open' || look === 'wide' || look === 'dim') &&
-          'inset-shadow-[2px_0_0_var(--color-changed)]',
       )}
     >
       <span

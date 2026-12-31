@@ -91,7 +91,7 @@ function Cell({ cell, names, showGroup }: { cell: BoardCell; names: Names; showG
       title={detail}
       className={cn(
         'flex min-h-[60px] min-w-0 flex-1 flex-col justify-center gap-0.5 overflow-hidden rounded-cell px-2.5 py-1.5 text-[11px] leading-[1.3] text-fg-secondary',
-        status !== 'normal' && 'border-[1.5px] border-changed bg-changed-bg',
+        status !== 'normal' && 'bg-changed-bg',
       )}
     >
       <p

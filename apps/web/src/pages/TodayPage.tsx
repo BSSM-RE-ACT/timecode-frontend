@@ -56,10 +56,8 @@ function LessonRow({
     <li
       className={cn(
         'relative border-b border-line md:py-4',
-        changed && 'md:rounded-cell md:border',
-        cancelled
-          ? 'bg-cancel-bg md:border-cancel-fg/40'
-          : changed && 'bg-changed-bg md:border-changed',
+        changed && 'md:rounded-cell',
+        cancelled ? 'bg-cancel-bg' : changed && 'bg-changed-bg',
       )}
     >
       <div
