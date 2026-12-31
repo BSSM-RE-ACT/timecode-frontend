@@ -9,6 +9,7 @@ import {
   slotOn,
   toRoom,
   weeklyFrom,
+  withLater,
 } from '../../schedule/baseRooms'
 import { shortDate, today, weekday } from '../../schedule/dates'
 import { request } from '../../schedule/http'
@@ -16,7 +17,7 @@ import { namesOf } from '../../schedule/names'
 import { useScheduleMutation } from '../../schedule/queries'
 import { showSnackbar } from '../../schedule/snackbarStore'
 import { findCell } from '../../timetable/board'
-import { busyAt, lessonRun, roomChanges, withMates } from './cellChange'
+import { busyAt, lessonRun, roomChanges, weeklyRooms, withMates } from './cellChange'
 import { ChangeDialog, MemoInput, More, TogetherCheck } from './ChangeDialog'
 import { CheckLine } from './CheckLine'
 import { Field, FieldGroup, IdSelect, Segmented } from './fields'
@@ -55,7 +56,13 @@ export function RoomDialog({ board, cell: ref, onClose }: Props) {
   const same =
     slots.length === sources.length && slots.every((s) => s.subject_id === cell.subject_id)
   // 0 은 홈교실, null 은 아직 안 고른 것
-  const moved = roomId === null ? [] : toRoom(slots, roomId || null)
+  const moved =
+    roomId === null
+      ? []
+      : toRoom(
+          slots.flatMap((s) => withLater(slotQuery.data ?? [], s, from)),
+          roomId || null,
+        )
   const [weeklyError, setWeeklyError] = useState<string | null>(null)
 
   const once = useSaveChanges(
@@ -84,12 +91,14 @@ export function RoomDialog({ board, cell: ref, onClose }: Props) {
     },
   )
 
-  const busy = busyAt(board, cells)
+  const users = weekly
+    ? weeklyRooms(board, cells)
+    : new Map(busyAt(board, cells).map((c) => [c.room_id, c.group_id]))
   const options = board.rooms.map((r) => {
-    const user = busy.find((c) => c.room_id === r.id)
+    const user = users.get(r.id)
     return {
       value: r.id,
-      label: user ? `${r.name} · ${names.group(user.group_id)} 수업 중` : r.name,
+      label: user ? `${r.name} · ${names.group(user)} 수업 중` : r.name,
       disabled: !!user,
     }
   })
@@ -103,7 +112,7 @@ export function RoomDialog({ board, cell: ref, onClose }: Props) {
           ? '바꿀 교실을 고르세요.'
           : moved.length === 0
             ? '지금과 같은 교실이에요.'
-            : `${shortDate(from)}부터 매주 바뀌어요. 지난 시간표는 그대로예요.`
+            : `${shortDate(from)}부터 매주 바뀌어요. 지난 시간표와 이미 교체해 둔 날은 그대로예요.`
 
   return (
     <ChangeDialog

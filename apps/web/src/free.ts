@@ -1,4 +1,9 @@
-import type { FreeRoomsRead, FreeTeachersRead } from '@timecode/api'
+import {
+  AFTERSCHOOL_BLOCKS,
+  blockOf,
+  type FreeRoomsRead,
+  type FreeTeachersRead,
+} from '@timecode/api'
 import { sessionFetch } from './auth'
 import type { Period } from './timetable-grid'
 import { WeeklyRequestError } from './timetable-targets'
@@ -43,7 +48,9 @@ const readRooms = ({ day_off, periods }: FreeRoomsRead): FreeDay => ({
   })),
 })
 
-/** 처음 보여 줄 교시: 오늘이면 지금이나 다음 교시, 아니면 1교시 */
+/** 처음 보여 줄 교시: 오늘이면 지금이나 다음 교시, 아니면 1교시. 방과후는 묶음의 첫 교시 */
 export function firstPeriod(periods: Period[], time: string | null) {
-  return (time !== null && periods.find(({ end }) => time < end)?.number) || 1
+  const number = (time !== null && periods.find(({ end }) => time < end)?.number) || 1
+  const block = blockOf(number)
+  return block ? AFTERSCHOOL_BLOCKS[block][0] : number
 }

@@ -145,6 +145,22 @@ export function busyAt(board: BoardRead, cells: CellRef[]): BoardCell[] {
   )
 }
 
+/** cells 와 같은 요일·교시에 매주 다른 반이 쓰는 교실 → 그 반. 이 날만 바뀐 것은 보지 않는다 */
+export function weeklyRooms(board: BoardRead, cells: CellRef[]): Map<number, number> {
+  const mine = new Set(cells.map(refKey))
+  return new Map(
+    cells.flatMap((t) =>
+      (findDay(board, t.date)?.cells ?? []).flatMap((c) =>
+        c.period_number === t.period_number &&
+        c.base?.room_id &&
+        !mine.has(refKey({ ...c, date: t.date }))
+          ? [[c.base.room_id, c.group_id] as const]
+          : [],
+      ),
+    ),
+  )
+}
+
 /** 교실변경: 칸마다 1건. 이미 그 교실인 칸은 뺀다 */
 export const roomChanges = (board: BoardRead, cells: CellRef[], roomId: number): ChangeCreate[] =>
   cells

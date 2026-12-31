@@ -54,11 +54,14 @@ export function useList<K extends ResourceName>(resource: K) {
   })
 }
 
+/** 먼저 저장한 것을 되돌린다 */
+export type Rollback = (() => Promise<unknown>) | undefined
+
 export type SaveInput = {
   key?: string | number
   body: Record<string, unknown>
-  /** 먼저 저장할 것. 실패하면 본문도 저장하지 않는다 */
-  before?: () => Promise<void>
+  /** 먼저 저장할 것. 실패하면 본문도 저장하지 않고, 본문이 실패하면 이것도 되돌린다 */
+  before?: () => Promise<Rollback>
 }
 
 /** key가 있으면 수정(PATCH), 없으면 추가(POST) */
@@ -66,10 +69,16 @@ export function useSave(resource: ResourceName) {
   const refresh = useRefresh()
   return useMutation({
     mutationFn: async ({ key, body, before }: SaveInput) => {
-      await before?.()
-      return key === undefined
-        ? request('POST', `/admin/${resource}`, body)
-        : request('PATCH', `/admin/${resource}/${key}`, body)
+      const rollback = await before?.()
+      try {
+        return await (key === undefined
+          ? request('POST', `/admin/${resource}`, body)
+          : request('PATCH', `/admin/${resource}/${key}`, body))
+      } catch (e) {
+        // 되돌리지 못해도 처음 실패한 까닭을 보여 준다
+        await rollback?.().catch(() => {})
+        throw e
+      }
     },
     // 실패(409)해도 다른 사람이 고친 값을 다시 받아 온다
     onSettled: refresh,

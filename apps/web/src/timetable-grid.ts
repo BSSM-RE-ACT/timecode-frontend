@@ -198,13 +198,16 @@ export function changedBlocks(days: GridDay[], lunchAfter: number | null): Chang
 export const isCancelled = ({ lessons }: Block) =>
   lessons.every(({ status }) => status === 'cancelled')
 
-/** 실제로 하는 수업 시간 수. 합반은 한 시간으로 센다 */
+/** 실제로 하는 수업 시간 수. 휴강·행사는 빼고 합반은 한 시간으로 센다 */
 export function countHours(days: GridDay[]) {
   return days.reduce(
     (sum, { lessons }) =>
       sum +
-      new Set(lessons.filter(({ status }) => status !== 'cancelled').map(({ period }) => period))
-        .size,
+      new Set(
+        lessons
+          .filter(({ status }) => status !== 'cancelled' && status !== 'event')
+          .map(({ period }) => period),
+      ).size,
     0,
   )
 }

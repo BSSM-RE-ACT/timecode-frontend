@@ -15,6 +15,7 @@ import {
   revertible,
   roomChanges,
   substituteChanges,
+  weeklyRooms,
   withMates,
 } from './cellChange'
 import { previewDay } from './changeForm'
@@ -223,6 +224,18 @@ it('교실만 바꾸면 합반인 반도 함께, 다른 수업이 쓰는 교실�
   ])
   expect(roomChanges(day, cells, 5)).toEqual([])
   expect(busyAt(day, cells).map((c) => c.room_id)).toEqual([3])
+})
+
+it('매주 바꿀 때는 이 날만 바뀐 교실이 아니라 매주 쓰는 교실을 본다', () => {
+  const day = board([
+    cell(1, 2, 10, 100, { status: 'changed', room_id: 9 }), // 이 날만 9번 교실
+    cell(1, 3, 20, 200, { status: 'cancelled' }),
+    cell(2, 4, 20, 200),
+  ])
+  expect([...weeklyRooms(day, [at(TUE, 1)])]).toEqual([
+    [2, 2],
+    [3, 3],
+  ])
 })
 
 describe('changedDates', () => {

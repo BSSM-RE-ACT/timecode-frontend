@@ -50,6 +50,24 @@ export function slotOn(slots: BaseSlotRead[], at: CellRef): BaseSlotRead | undef
     .sort((a, b) => b.effective_from.localeCompare(a.effective_from) || b.id - a.id)[0]
 }
 
+/** from 에 하는 수업(now)에 이어 나중에 새로 시작하는 같은 수업까지. 빼면 그날부터 옛 교실로 돌아간다 */
+export const withLater = (
+  slots: BaseSlotRead[],
+  now: BaseSlotRead,
+  from: string,
+): BaseSlotRead[] => [
+  now,
+  ...slots.filter(
+    (s) =>
+      s.effective_from > from &&
+      s.term_id === now.term_id &&
+      s.weekday === now.weekday &&
+      s.period_number === now.period_number &&
+      s.subject_id === now.subject_id &&
+      String(s.group_ids) === String(now.group_ids),
+  ),
+]
+
 /** 교실을 roomId 로 바꿀 칸. 이미 그 교실인 칸은 뺀다 */
 export const toRoom = (slots: BaseSlotRead[], roomId: number | null): RoomsWrite['slots'] =>
   slots
