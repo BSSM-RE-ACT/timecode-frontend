@@ -7,6 +7,7 @@ import { Page } from '../layout/Page'
 import { dayName } from '../schedule/dates'
 import { useBoard } from '../schedule/queries'
 import { indexBoard, slotKey, type BoardIndex } from './board'
+import { ClassOverview } from './ClassOverview'
 import { Select } from './Select'
 import {
   addTargets,
@@ -25,9 +26,10 @@ import { useWeek } from './useWeek'
 import { classesOf, weekLabel } from './week'
 import { WeekNav } from './WeekNav'
 
+const OVERVIEW_PAGE = 'size: A4 landscape; margin: 10mm'
 const KEEP_COLOR = '[print-color-adjust:exact]'
 
-/** 학급·교사 주간 시간표 A4 인쇄. 한 장에 하나씩 (TCF-32) */
+/** 학급·교사 주간 시간표 A4 인쇄. 여러 반은 한 표에, 나머지는 한 장에 하나씩 (TCF-32, TCF-70) */
 export function PrintPage() {
   const [week, setWeek] = useWeek()
   const [params, setParams] = useSearchParams()
@@ -40,19 +42,26 @@ export function PrintPage() {
     t.kind === 'group'
       ? board?.groups.find((g) => g.id === t.id)?.name
       : board?.teachers.find((x) => x.id === t.id)?.name
-  const show = (next: SheetTarget[]) => setParams(printUrl(week, next).split('?')[1]!)
+  const each = params.get('each') === '1'
+  const show = (next: SheetTarget[], nextEach = each) =>
+    setParams(`${printUrl(week, next).split('?')[1]!}${nextEach ? '&each=1' : ''}`)
   const add = (added: SheetTarget[]) => show(addTargets(targets, added))
   const classes = board ? classesOf(board) : []
   const grades = [...new Set(classes.flatMap((g) => g.grade ?? []))].sort((a, b) => a - b)
   // 지워진 학급·교사가 주소에 남아 있으면 건너뛴다
-  const sheets = targets.filter((t) => nameOf(t))
+  const picked = targets.filter((t) => nameOf(t))
+  // 두 반 이상이면 반이 행인 표 하나로 모으고, 한 장씩 뽑는 것은 따로 고른다
+  const several = picked.filter((t) => t.kind === 'group').length > 1
+  const overview =
+    several && !each
+      ? classes.filter((g) => picked.some((t) => t.kind === 'group' && t.id === g.id))
+      : []
+  const sheets = overview.length ? picked.filter((t) => t.kind !== 'group') : picked
+  const pages = sheets.length + (overview.length ? 1 : 0)
 
   // 브라우저가 문서 제목을 PDF 파일 이름으로 쓴다
-  const title = sheets.length
-    ? sheetTitle(
-        sheets.map((t) => nameOf(t)!),
-        week,
-      )
+  const title = pages
+    ? sheetTitle([...(overview.length ? ['학반'] : []), ...sheets.map((t) => nameOf(t)!)], week)
     : null
   useEffect(() => {
     if (!title) return
@@ -65,17 +74,20 @@ export function PrintPage() {
 
   return (
     <>
-      <style>{'@page { size: A4 portrait; margin: 16mm }'}</style>
+      <style>
+        {`@page { ${overview.length && !sheets.length ? OVERVIEW_PAGE : 'size: A4 portrait; margin: 16mm'} }
+@page overview { ${OVERVIEW_PAGE} }`}
+      </style>
       <div className="print:hidden">
         <Page
           title="시간표 인쇄"
-          description="A4 세로 한 장에 하나씩 나와요. 인쇄 창의 대상에서 ‘PDF로 저장’을 고르면 파일로 받아요. 바뀐 칸은 노랑과 ‘변경’으로 표시돼요."
+          description="여러 반을 고르면 한 표로 A4 한 장에 나와요. 인쇄 창의 대상에서 ‘PDF로 저장’을 고르면 파일로 받아요. 바뀐 칸은 노랑으로 표시돼요."
           tabs={TABS.timetable}
           actions={
             <>
               <WeekNav week={week} onChange={setWeek} />
-              <Button size="sm" disabled={!sheets.length} onClick={() => window.print()}>
-                PDF 저장 · 인쇄{sheets.length > 1 && ` (${sheets.length}장)`}
+              <Button size="sm" disabled={!pages} onClick={() => window.print()}>
+                PDF 저장 · 인쇄{pages > 1 && ` (${pages}장)`}
               </Button>
             </>
           }
@@ -116,7 +128,17 @@ export function PrintPage() {
                   </option>
                 ))}
               </Select>
-              {sheets.map((t) => (
+              {several && (
+                <Select
+                  aria-label="학급 인쇄 모양"
+                  value={each ? 'each' : 'overview'}
+                  onChange={(e) => show(targets, e.target.value === 'each')}
+                >
+                  <option value="overview">한 표로 모아서</option>
+                  <option value="each">반마다 한 장씩</option>
+                </Select>
+              )}
+              {picked.map((t) => (
                 <button
                   key={`${t.kind}${t.id}`}
                   type="button"
@@ -127,7 +149,7 @@ export function PrintPage() {
                   {nameOf(t)} <span className="text-fg-muted">×</span>
                 </button>
               ))}
-              {sheets.length > 1 && (
+              {picked.length > 1 && (
                 <button
                   type="button"
                   onClick={() => show([])}
@@ -136,7 +158,7 @@ export function PrintPage() {
                   모두 빼기
                 </button>
               )}
-              {sheets.length === 0 && (
+              {picked.length === 0 && (
                 <p className="text-sm text-fg-muted">인쇄할 학급이나 교사를 골라 주세요.</p>
               )}
             </div>
@@ -146,6 +168,11 @@ export function PrintPage() {
 
       {board && index && (
         <div className="mt-8 flex flex-col gap-10 print:mt-0 print:block">
+          {overview.length > 0 && (
+            <div className="contents max-lg:block max-lg:overflow-x-auto print:contents">
+              <ClassOverview board={board} index={index} classes={overview} week={week} />
+            </div>
+          )}
           {sheets.map((t) => (
             <Sheet
               key={`${t.kind}${t.id}`}
