@@ -1,6 +1,8 @@
 export type NavItem = {
   to: string
   label: string
+  /** 주소가 똑같을 때만 고른 것으로 표시 */
+  end?: boolean
   /** 미해결 경고 수 등 오른쪽 숫자 */
   badge?: 'warnings'
   /** super_admin 에게만 보임 */
@@ -14,6 +16,7 @@ export const NAV: NavGroup[] = [
   {
     label: '시간표',
     items: [
+      { to: '/', label: '오늘', end: true },
       { to: '/timetable', label: '3단 보기' },
       { to: '/changes', label: '시간표 변경' },
       { to: '/plan', label: '새 학기 시간표' },

@@ -4,6 +4,7 @@ import { NoticePage } from './assistant/NoticePage'
 import { SheetPage } from './assistant/SheetPage'
 import { isSuperAdmin, useMe } from './auth'
 import { FeedbackPage } from './feedback/FeedbackPage'
+import { HomePage } from './home/HomePage'
 import { AdminLayout } from './layout/AdminLayout'
 import { AuditPage } from './ops/AuditPage'
 import { BackupsPage } from './ops/BackupsPage'
@@ -42,7 +43,7 @@ export function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<AdminLayout />}>
-        <Route index element={<Navigate to="/timetable" replace />} />
+        <Route index element={<HomePage />} />
 
         {/* 시간표 */}
         <Route path="timetable">
